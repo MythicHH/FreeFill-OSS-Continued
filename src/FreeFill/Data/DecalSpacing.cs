@@ -507,7 +507,7 @@ namespace FreeFill.Data
                 return null;
             }
 
-            Log.Message("baked distance tile '" + decal.name + "' d=" + d.ToString("0.00") + " opacity=" + factor.ToString("0.00")
+            Log.Message("baked distance tile '" + decal.name + "' d=" + dx.ToString("0.00") + "x" + dz.ToString("0.00") + " opacity=" + factor.ToString("0.00")
                 + " native=" + w + "x" + h + " motif=" + wk + "x" + hk + " tile=" + tw + "x" + th + " cells=" + cells
                 + " aci=" + (aci != null ? (aciRed ? "alpha-in-R" : "alpha-in-A") : "none")
                 + " visible=" + (100f * visible / total).ToString("0.0") + "%");
