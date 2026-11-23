@@ -1,0 +1,34 @@
+# 构建产物
+bin/
+obj/
+dist/
+*.user
+*.suo
+
+# IDE / 工具工作区
+.vs/
+.idea/
+.mimosa/
+.zcode/
+
+# 本机打包的 .NET SDK（克隆后请用系统 dotnet 或自行下载）
+tools/
+
+# 第三方二进制（已改用 git submodule，见 .gitmodules；勿提交 DLL/Bundle 二进制）
+# - externals/CitiesHarmony <- https://github.com/boformer/CitiesHarmony
+# - externals/NodeMarkup   <- https://github.com/MacSergey/NodeMarkup
+libs/*.dll
+libs/imt-win
+libs/asm/
+libs/imt-decompiled/
+libs/ToolBase.decompiled.txt
+libs/UnifiedUILib.dll
+
+# 本地反编译工作区（仅供开发时参考，勿发布）
+work/
+
+# 本地游戏文件链接（构建用，不提交）：repo 根目录 game/Managed -> 游戏 Cities_Data/Managed
+game/
+
+# game DLLs copied from the local install (see build.sh)
+game/

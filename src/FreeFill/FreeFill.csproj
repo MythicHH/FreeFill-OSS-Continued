@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>FreeFill</AssemblyName>
+    <RootNamespace>FreeFill</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>CS0436;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <!-- Path config: override with -p:GameManagedPath="..." (Linux/Arch too).
+       Forward slashes are required: backslash HintPaths do not resolve on Linux
+       and produce CS0246 for every Unity/Colossal type. -->
+  <PropertyGroup>
+    <!-- Repo-local managed files (game/Managed) win when present, so a
+         fresh checkout with the game DLLs in the repo builds with no flags. -->
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('../../game/Managed/Assembly-CSharp.dll')">../../game/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('D:/SteamLibrary/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">D:/SteamLibrary/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('C:/Program Files (x86)/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">C:/Program Files (x86)/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('C:/Program Files/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">C:/Program Files/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('$(HOME)/.steam/steam/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">$(HOME)/.steam/steam/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('$(HOME)/.local/share/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">$(HOME)/.local/share/Steam/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == '' And Exists('$(HOME)/.steam/root/steamapps/common/Cities_Skylines/Cities_Data/Managed/Assembly-CSharp.dll')">$(HOME)/.steam/root/steamapps/common/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <GameManagedPath Condition="'$(GameManagedPath)' == ''">D:/Path/To/Cities_Skylines/Cities_Data/Managed</GameManagedPath>
+    <ModsDeployPath>$(LOCALAPPDATA)\Colossal Order\Cities_Skylines\Addons\Mods\FreeFill</ModsDeployPath>
+    <!-- IMT bundle path (Unity build artifact from externals/NodeMarkup).
+         Not buildable with dotnet; missing file only warns (runtime falls
+         back to Unlit/Transparent, the documented non-Windows path). -->
+    <!-- The bundle actually lives under IMT/Resources in the NodeMarkup submodule;
+         the old path never existed, so it was silently never embedded. -->
+    <ImtBundlePath Condition="'$(ImtBundlePath)' == '' And Exists('../../externals/NodeMarkup/IMT/Resources/imt-win')">../../externals/NodeMarkup/IMT/Resources/imt-win</ImtBundlePath>
+    <ImtBundlePath Condition="'$(ImtBundlePath)' == '' And Exists('../../externals/NodeMarkup/imt-win')">../../externals/NodeMarkup/imt-win</ImtBundlePath>
+    <ImtBundlePath Condition="'$(ImtBundlePath)' == ''">../../externals/NodeMarkup/IMT/Resources/imt-win</ImtBundlePath>
+  </PropertyGroup>
+
+  <Target Name="CheckGamePath" BeforeTargets="ResolveAssemblyReferences">
+    <Error Text="Game assemblies not found at '$(GameManagedPath)'. Pass -p:GameManagedPath=/path/to/Cities_Skylines/Cities_Data/Managed (this is what causes CS0246 for Vector3, RenderGroup, ToolBase, ...) or use ./build.sh." Condition="!Exists('$(GameManagedPath)/UnityEngine.dll') Or !Exists('$(GameManagedPath)/Assembly-CSharp.dll')" />
+  </Target>
+
+  <Target Name="CheckSubmodules" BeforeTargets="ResolveAssemblyReferences">
+    <Warning Text="Submodule externals/CitiesHarmony not initialized (pinned source). Run: git submodule update with init and recursive flags. Build uses the CitiesHarmony.API NuGet package." Condition="!Exists('../../externals/CitiesHarmony/CitiesHarmony.API/CitiesHarmony.API.csproj')" />
+    <Warning Text="Missing IMT bundle: $(ImtBundlePath) (Unity artifact, not built by dotnet; falls back to Unlit/Transparent shader)." Condition="!Exists('$(ImtBundlePath)')" />
+  </Target>
+
+  <!-- net35 reference assemblies -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- CitiesHarmony (Harmony 2.x): official NuGet distribution, nothing
+         vendored. Pinned sources live in externals/ (git submodules).
+         Runtime Harmony comes from the CitiesHarmony mod itself. -->
+    <PackageReference Include="CitiesHarmony.API" Version="2.2.0" />
+  </ItemGroup>
+
+  <!-- Game assembly references (forward slashes: backslashes break on Linux). -->
+  <ItemGroup>    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedPath)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ColossalManaged">
+      <HintPath>$(GameManagedPath)/ColossalManaged.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ICities">
+      <HintPath>$(GameManagedPath)/ICities.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(GameManagedPath)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameManagedPath)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- CitiesHarmony's own submodule has no prebuilt DLLs at stable paths
+         (API is source + NuGet; see externals/CitiesHarmony). Compile refs
+         come from the NuGet package above; submodules pin the sources. -->
+  </ItemGroup>
+
+  <!-- IMT (MIT) render bundle: built from the externals/NodeMarkup submodule;
+       loaded only without IMT present, otherwise IMT's own bundle is reused. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(ImtBundlePath)" LogicalName="FreeFill.Resources.imt-win" Condition="Exists('$(ImtBundlePath)')" />
+  </ItemGroup>
+
+  <!-- Tool icons (embedded when present; UuiIntegration falls back otherwise). -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/icon40.png" LogicalName="FreeFill.Resources.icon40.png" Condition="Exists('../../assets/icon40.png')" />
+    <EmbeddedResource Include="../../assets/icon80.png" LogicalName="FreeFill.Resources.icon80.png" Condition="Exists('../../assets/icon80.png')" />
+  </ItemGroup>
+
+  <!-- Icons of the panel (white glyphs; tinted at runtime). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Icons/*.png" LogicalName="FreeFill.Icons.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,6 @@
+[submodule "externals/CitiesHarmony"]
+	path = externals/CitiesHarmony
+	url = https://github.com/boformer/CitiesHarmony.git
+[submodule "externals/NodeMarkup"]
+	path = externals/NodeMarkup
+	url = https://github.com/MacSergey/NodeMarkup.git

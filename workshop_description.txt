@@ -1,0 +1,35 @@
+FreeFill 自由贴花填充（Decal-only）
+
+简介
+在地图任意位置绘制多边形或矩形，用创意工坊订阅的贴花资产铺满它。像刷油漆一样把贴花铺进你画的任何形状，间距、角度、颜色随手可调，支持曲线与吸附。贴地渲染、随存档持久化、不占用游戏对象上限。
+适用游戏：Cities Skylines 原版一代，不适用于 Cities Skylines II。
+
+功能
+简化主面板：形状 / 贴花与间距 / 吸附 / 操作单页；多边形左键放点（不限数量，C 切换曲线）回车闭合，或矩形拖拽；R 切换矩形，E 进编辑，F5/工具栏/悬浮按钮激活
+贴花搜索与收藏：按名称即时过滤（带缩略图），星标收藏跨会话保存、置顶、可只看收藏
+贴花间距：默认取资产原生尺寸追求无缝（语义见 https://cslmodding.info/shader/decal/ ），0.2-3 倍可调并有接缝评分
+吸附：本模组顶点 / 路网 / 建筑 / 角度（Ctrl=5°，否则 90°，可分别开关）
+区域编辑：点击选中、拖动顶点改形、点击边线插入新节点、Delete 删除；撤销重做 Ctrl+Z/Y
+模板：地面模板库（保存/套用/删除/搜索/收藏/设默认，新关卡自动套用）
+持久化：随存档保存，退订后重订自动恢复；崩溃恢复文件可导入找回
+
+兼容性
+前置依赖：CitiesHarmony（创意工坊免费订阅）。必需，未安装时无法启用
+与 Intersection Marking Tool 完全兼容；不生成游戏对象，不影响上限
+
+安装
+订阅本模组即可使用。手动安装将 FreeFill.dll 放入游戏 Mods 目录下的 FreeFill 文件夹。
+
+已知限制
+贴花区域暂不支持随 Move It 移动；大多边形自动分块渲染，节点数仅受内存限制
+
+开源
+MIT License。渲染 decal 网格/材质/着色器来自 MacSergey 的 Intersection Marking Tool（MIT），通过 git submodule 引用构建。
+
+English
+
+FreeFill Free Decal Filler (Decal-only)
+
+Draw a polygon or rectangle anywhere and fill it with subscribed Workshop decal assets. Adjustable spacing, angle and color, with curves and snapping. Renders flat, saves with your city, never touches the object limit. For Cities: Skylines 1 (not CS2).
+
+Spacing defaults to the asset native size for seamless tiling (see https://cslmodding.info/shader/decal/). Requires CitiesHarmony. Compatible with Intersection Marking Tool. MIT License; IMT decal resources via git submodule.
