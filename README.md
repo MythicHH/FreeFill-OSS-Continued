@@ -105,3 +105,7 @@ IMT 退关卡卸载 bundle、中途启用/禁用等场景均自动切换，日�
 
 MIT License. Copyright (c) 2026 FreeFill contributors.
 （内嵌的 IMT 资源遵循其原始 MIT 许可，见上节。）
+
+## License
+
+MIT, see [LICENSE](LICENSE). Built releases embed the IMT decal resources (NodeMarkup, MIT) and ship CitiesHarmony.API.dll (MIT); their notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The repository does not contain game files or any Workshop decal assets.
