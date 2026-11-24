@@ -24,6 +24,27 @@ namespace FreeFill.UI
             textureSprite.isVisible = false;
         }
 
+        /// <summary>Shows a catalogue sprite of any asset (null atlas or name hides it).</summary>
+        public void Show(UITextureAtlas atlas, string thumbnail)
+        {
+            bool has = atlas != null && !string.IsNullOrEmpty(thumbnail) && atlas[thumbnail] != null;
+            textureSprite.isVisible = false;
+            sprite.isVisible = has;
+            if (has)
+            {
+                sprite.atlas = atlas;
+                sprite.spriteName = thumbnail;
+            }
+        }
+
+        public void Show(DecorAssets.Entry entry)
+        {
+            if (entry == null)
+                Show(null, null);
+            else
+                Show(entry.Atlas, entry.Thumb);
+        }
+
         public void Show(PropInfo info)
         {
             bool hasSprite = info != null && info.m_Atlas != null && !string.IsNullOrEmpty(info.m_Thumbnail)

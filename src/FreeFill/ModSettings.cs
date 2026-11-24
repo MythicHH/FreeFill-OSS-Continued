@@ -50,6 +50,12 @@ namespace FreeFill
         // Whether the right pane (colour, scaling, spacing) of the panel is expanded.
         public static readonly SavedBool RightPaneOpen = new SavedBool("RightPaneOpen", SettingsFile, true, true);
 
+        // Which dropdowns of the right pane are open.
+        public static readonly SavedBool SectionColour = new SavedBool("SectionColour", SettingsFile, false, true);
+        public static readonly SavedBool SectionScaling = new SavedBool("SectionScaling", SettingsFile, false, true);
+        public static readonly SavedBool SectionSpacing = new SavedBool("SectionSpacing", SettingsFile, false, true);
+        public static readonly SavedBool SectionDecor = new SavedBool("SectionDecor", SettingsFile, false, true);
+
         // Open the editor when a placed fill is clicked (tool inactive, or a click inside a fill while drawing).
         public static readonly SavedBool ClickToEdit = new SavedBool("ClickToEdit", SettingsFile, true, true);
 

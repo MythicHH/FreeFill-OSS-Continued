@@ -9,7 +9,7 @@ namespace FreeFill.Persistence
     public static class RegionXmlIO
     {
         /// <summary>Writes every fill (points, curve handles, style) below the given element.</summary>
-        public static void Save(System.Xml.XmlElement root, List<FillRegion> regions)
+        public static void Save(System.Xml.XmlElement root, List<FillRegion> regions, bool withDecor = true)
         {
             var doc = root.OwnerDocument;
 
@@ -47,6 +47,8 @@ namespace FreeFill.Persistence
                 WriteStyle(styleEl, s);
 
                 regionEl.AppendChild(styleEl);
+                if (withDecor)
+                    Decorations.WriteState(regionEl, region);
                 root.AppendChild(regionEl);
             }
         }
@@ -55,7 +57,7 @@ namespace FreeFill.Persistence
         /// Reads fills below the given element into the list and returns how many were loaded. Old
         /// saves with whole-polygon smoothing are converted to plain vertices.
         /// </summary>
-        public static int Load(System.Xml.XmlElement root, List<FillRegion> into)
+        public static int Load(System.Xml.XmlElement root, List<FillRegion> into, bool withDecor = true)
         {
             int count = 0;
             foreach (System.Xml.XmlNode node in root.ChildNodes)
@@ -107,6 +109,9 @@ namespace FreeFill.Persistence
                 if (styleEl != null)
                     region.Style = ReadStyle(styleEl);
 
+                if (withDecor)
+                    Decorations.ReadState(regionEl, region);
+
                 if (region.IsValid)
                 {
                     region.Dirty = true;
@@ -133,6 +138,13 @@ namespace FreeFill.Persistence
             styleEl.SetAttribute("alpha", s.Alpha.ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("smart", s.SmartDetection ? "1" : "0");
             styleEl.SetAttribute("override", s.Override ? "1" : "0");
+            styleEl.SetAttribute("decorKind", ((int)s.DecorKind).ToString(CultureInfo.InvariantCulture));
+            styleEl.SetAttribute("decorName", s.DecorName ?? string.Empty);
+            styleEl.SetAttribute("decorSpacing", Float(s.DecorSpacing));
+            styleEl.SetAttribute("decorOffset", Float(s.DecorOffset));
+            styleEl.SetAttribute("decorRotation", Float(s.DecorRotation));
+            styleEl.SetAttribute("fade", s.Fade ? "1" : "0");
+            styleEl.SetAttribute("fadeWidth", Float(s.FadeWidth));
 
             if (s.Color.HasValue)
             {
@@ -168,6 +180,14 @@ namespace FreeFill.Persistence
             int legacyFit = ParseInt(styleEl.GetAttribute("pavementFit"), legacyGrow ? 1 : 0);
             s.SmartDetection = ParseInt(styleEl.GetAttribute("smart"), legacyFit) != 0;
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
+            int dk = ParseInt(styleEl.GetAttribute("decorKind"), 0);
+            s.DecorKind = dk >= 1 && dk <= 3 ? (DecorKind)dk : DecorKind.None;
+            s.DecorName = styleEl.GetAttribute("decorName");
+            s.DecorSpacing = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("decorSpacing"), 8f), 1f, 100f);
+            s.DecorOffset = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("decorOffset"), 0f), -20f, 20f);
+            s.DecorRotation = ParseFloat(styleEl.GetAttribute("decorRotation"), 0f);
+            s.Fade = ParseInt(styleEl.GetAttribute("fade"), 0) != 0;
+            s.FadeWidth = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("fadeWidth"), 4f), 0.5f, 30f);
 
             string cr = styleEl.GetAttribute("colorR");
             if (!string.IsNullOrEmpty(cr))

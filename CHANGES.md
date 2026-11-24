@@ -1,3 +1,9 @@
+## Round 22 (0.20.0)
+- Snapping: the outer edge of the brown ruined ground strip (1.5 m, `SnapHelper.RuinWidth`) along roads and round road ends is a snap target next to the pavement edge and the road end. Pavement fitting still uses the pavement only.
+- Right pane: Colour, Scaling, Spacing and Decorations are independent dropdowns (state remembered).
+- Decorations: props, trees or networks placed along the edge (browser with Props/Trees/Networks tabs and search; gap, offset, angle). They are real game objects, replaced after the shape is left alone for 0.7 s, removed with the fill (also on undo) and saved with the savegame (ids), not in recovery files.
+- Fade: dithered dots (ordered Bayer pattern) beyond the edge, coloured from the decal downscaled once to 8x8; width slider.
+
 ## Round 21 (0.19.0)
 - Right pane is one collapsible column (remembered): Colour, Scaling (X, Z, Scale) and Spacing (X, Z, random toggle + amount); master Distance shows "~" when X and Z differ, colour/alpha show "~" while untouched; random spacing greys out the spacing sliders but keeps their values.
 - Distance steps 0.05, wheel 0.1. Master scale fixed (it was never applied). Undo/redo of style changes (merged per slider drag), sliders follow undo.

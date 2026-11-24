@@ -62,7 +62,7 @@ namespace FreeFill.Data
         /// Reads a texture into a pixel array of the requested size through a temporary render
         /// target.
         /// </summary>
-        private static Color32[] Readback(Texture src, int w, int h)
+        internal static Color32[] Readback(Texture src, int w, int h)
         {
             RenderTexture prev = RenderTexture.active;
             RenderTexture rt = null;

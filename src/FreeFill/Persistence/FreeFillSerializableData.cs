@@ -101,7 +101,7 @@ namespace FreeFill.Persistence
                 var root = doc.CreateElement("FreeFill");
                 root.SetAttribute("version", Version.ToString());
                 doc.AppendChild(root);
-                RegionXmlIO.Save(root, RegionManager.Regions);
+                RegionXmlIO.Save(root, RegionManager.Regions, false);
                 doc.Save(file);
                 Log.Message($"recovery file written: {file}");
             }

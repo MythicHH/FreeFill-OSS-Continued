@@ -65,6 +65,27 @@ namespace FreeFill.Data
         // smart detection roads and buildings). When off it does not cover anything already there.
         public bool Override = false;
 
+        // Border decoration: a prop, tree or network placed along the edge of the fill.
+        public DecorKind DecorKind = DecorKind.None;
+
+        // Asset name of the decoration.
+        public string DecorName;
+
+        // Distance between decorations along the edge (metres).
+        public float DecorSpacing = 8f;
+
+        // Offset from the edge (metres): positive moves outwards, negative inwards.
+        public float DecorOffset;
+
+        // Rotation of props relative to the edge direction (degrees).
+        public float DecorRotation;
+
+        // Fade: the decal dithers out into the ground beyond the edge of the fill.
+        public bool Fade;
+
+        // Width of the fade band (metres).
+        public float FadeWidth = 4f;
+
         public DecalStyle()
         {
         }
@@ -90,6 +111,13 @@ namespace FreeFill.Data
             RandomOn = o.RandomOn;
             SmartDetection = o.SmartDetection;
             Override = o.Override;
+            DecorKind = o.DecorKind;
+            DecorName = o.DecorName;
+            DecorSpacing = o.DecorSpacing;
+            DecorOffset = o.DecorOffset;
+            DecorRotation = o.DecorRotation;
+            Fade = o.Fade;
+            FadeWidth = o.FadeWidth;
         }
 
         /// <summary>Independent copy of this style.</summary>

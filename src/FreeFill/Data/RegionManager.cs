@@ -17,6 +17,7 @@ namespace FreeFill.Data
             for (int i = 0; i < Regions.Count; i++)
                 Regions[i].ReleaseRender();
             Regions.Clear();
+            EdgeFade.Reset();
             Obstacles.Invalidate();
             decalCacheDirty = true;
         }
@@ -263,6 +264,7 @@ namespace FreeFill.Data
             int rendered = 0;
             float maxDist = ModSettings.RenderDistance.value > 0 ? ModSettings.RenderDistance.value : float.MaxValue;
 
+            Decorations.Update();
             PropagateDirty();
             int rebuilds = 0;
             Plane[] frustum = cam != null ? GeometryUtility.CalculateFrustumPlanes(cam) : null;
@@ -314,6 +316,7 @@ namespace FreeFill.Data
                     }
 
                     region.CachedData.Render();
+                    EdgeFade.Draw(region);
                     rendered++;
                 }
                 catch (System.Exception e)

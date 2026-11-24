@@ -76,6 +76,9 @@ namespace FreeFill.Tool
         public bool ExtendStart;
         public bool ExtendEnd;
         public bool Curved;
+
+        // True for the outer edge of the ruined ground strip (not the pavement edge itself).
+        public bool Ruin;
     }
 
     /// <summary>
@@ -115,6 +118,10 @@ namespace FreeFill.Tool
         // Network targets lie this far inside the road (metres) so a fill that snaps to a
         // pavement edge overlaps it slightly and no gap shows between the two.
         public const float RoadInset = 0.12f;
+
+        // Width (metres) of the brown "ruined" ground strip the game paints around roads and road
+        // ends; pavement edges and the ruin edge next to them are both snap targets.
+        public const float RuinWidth = 1.5f;
 
         // Pass as ignoreVertex to leave the ignored fill out of snapping completely.
         public const int IgnoreWholeRegion = -2;
@@ -1061,7 +1068,10 @@ namespace FreeFill.Tool
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
             var c1 = new Vector3[steps + 1];
             var c2 = new Vector3[steps + 1];
+            var r1 = new Vector3[steps + 1];
+            var r2 = new Vector3[steps + 1];
             var ok = new bool[steps + 1];
+            bool ruin = false;
             for (int k = 0; k <= steps; k++)
             {
                 float t = (float)k / steps;
@@ -1075,14 +1085,25 @@ namespace FreeFill.Tool
                 float uz = width > 1e-3f ? oz / width : 0f;
                 c1[k] = new Vector3(p1.x + ux * inset, p1.y, p1.z + uz * inset);
                 c2[k] = new Vector3(p2.x - ux * inset, p2.y, p2.z - uz * inset);
+                float outer = width > 1f ? RuinWidth : 0f;
+                ruin |= outer > 0f;
+                r1[k] = new Vector3(p1.x - ux * outer, p1.y, p1.z - uz * outer);
+                r2[k] = new Vector3(p2.x + ux * outer, p2.y, p2.z + uz * outer);
                 ok[k] = RoadSampleOnGround(p1, tm) && RoadSampleOnGround(p2, tm);
             }
             EmitRuns(c1, ok, steps, true, output);
             EmitRuns(c2, ok, steps, true, output);
+
+            // The outer edge of the ruined ground strip along both sides.
+            if (ruin)
+            {
+                EmitRuns(r1, ok, steps, true, output, true);
+                EmitRuns(r2, ok, steps, true, output, true);
+            }
         }
 
         /// <summary>Turns runs of valid samples into chains.</summary>
-        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output)
+        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output, bool ruin = false)
         {
             int start = -1;
             for (int k = 0; k <= steps + 1; k++)
@@ -1104,6 +1125,7 @@ namespace FreeFill.Tool
                         chain.ExtendStart = extendEnds && start == 0;
                         chain.ExtendEnd = extendEnds && end == steps;
                         chain.Curved = ChainDeviation(pts) > 0.25f;
+                        chain.Ruin = ruin;
                         output.Add(chain);
                     }
                     start = -1;
@@ -1348,6 +1370,18 @@ namespace FreeFill.Tool
             }
             int before = output.Count;
             EmitRuns(c, ok, steps, false, output);
+
+            // The ruin edge follows the same arc, pushed away from the node.
+            var outer = new Vector3[steps + 1];
+            for (int k = 0; k <= steps; k++)
+            {
+                Vector3 p = curve.Position((float)k / steps);
+                float dx = np.x - p.x;
+                float dz = np.z - p.z;
+                float l = Mathf.Sqrt(dx * dx + dz * dz);
+                outer[k] = l > 1e-3f ? new Vector3(p.x - dx / l * RuinWidth, p.y, p.z - dz / l * RuinWidth) : p;
+            }
+            EmitRuns(outer, ok, steps, false, output, true);
             for (int i = before; i < output.Count; i++)
             {
                 RoadChain ch = output[i];
@@ -1483,6 +1517,8 @@ namespace FreeFill.Tool
                 bool found = false;
                 for (int ci = 0; ci < fitBuf.Count; ci++)
                 {
+                    if (fitBuf[ci].Ruin)
+                        continue;
                     Vector3[] cp = fitBuf[ci].Pts;
                     for (int k = 0; k < cp.Length - 1; k++)
                     {

@@ -117,6 +117,7 @@ namespace FreeFill.Tool
         {
             RegionManager.Regions.Remove(region);
             region.ReleaseRender();
+            Decorations.Remove(region);
             RegionManager.NotifyRegionChanged(region);
         }
     }
@@ -137,6 +138,7 @@ namespace FreeFill.Tool
         {
             RegionManager.Regions.Remove(region);
             region.ReleaseRender();
+            Decorations.Remove(region);
             RegionManager.NotifyRegionChanged(region);
         }
 
