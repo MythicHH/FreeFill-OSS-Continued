@@ -47,7 +47,6 @@ namespace FreeFill.Persistence
                 WriteStyle(styleEl, s);
 
                 regionEl.AppendChild(styleEl);
-                if (XX
                 root.AppendChild(regionEl);
             }
         }

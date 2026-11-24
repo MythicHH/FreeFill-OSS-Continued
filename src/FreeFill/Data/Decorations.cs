@@ -82,21 +82,62 @@ namespace FreeFill.Data
             else if (d.Kind == DecorKind.Tree && d.Tree != null)
             {
                 for (int i = 0; i < d.Pos.Length; i++)
-                    TreeInstance.RenderInstance(cameraInfo, d.Tree, d.Pos[i], 1f, 1f, RenderManager.DefaultColorLocation);
+                    TreeInstance.RenderInstance(cameraInfo, d.Tree, d.Pos[i], 1f, 1f, RenderManager.DefaultColorLocation, false);
             }
             else if (d.Kind == DecorKind.Network && d.Net != null && d.Pos.Length >= 2)
             {
-                int n = d.Pos.Length;
-                for (int i = 0; i < n; i++)
+                RenderNetwork(cameraInfo, d);
+            }
+        }
+
+        /// <summary>Draws the network pieces directly: NetTool has no public render helpers.</summary>
+        private static void RenderNetwork(RenderManager.CameraInfo cameraInfo, Placed d)
+        {
+            NetInfo info = d.Net;
+            NetManager nm = Singleton<NetManager>.instance;
+            float halfWidth = Mathf.Max(info.m_halfWidth, 0.1f);
+            int n = d.Pos.Length;
+
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 a = d.Pos[i];
+                Vector3 b = d.Pos[(i + 1) % n];
+                Vector3 delta = b - a;
+                float len = delta.magnitude;
+                if (len < 0.01f)
+                    continue;
+
+                Vector3 mid = (a + b) * 0.5f;
+                if (cameraInfo != null && !cameraInfo.CheckRenderDistance(mid, 200f))
+                    continue;
+
+                Vector3 dir = delta / len;
+                Vector3 normal = new Vector3(-dir.z, 0f, dir.x).normalized;
+                if (normal.sqrMagnitude < 0.5f)
+                    normal = Vector3.right;
+
+                Vector3 third = dir * (len / 3f);
+                Vector3 la = a - normal * halfWidth;
+                Vector3 lb = b - normal * halfWidth;
+                Vector3 ra = a + normal * halfWidth;
+                Vector3 rb = b + normal * halfWidth;
+                Matrix4x4 left = NetSegment.CalculateControlMatrix(la, la + third, lb - third, lb, ra, ra + third, rb - third, rb, mid, 0.05f);
+                Matrix4x4 right = NetSegment.CalculateControlMatrix(ra, ra + third, rb - third, rb, la, la + third, lb - third, lb, mid, 0.05f);
+                Vector4 scale = new Vector4(1f / (2f * halfWidth), 1f / len, 1f, 1f);
+
+                for (int j = 0; j < info.m_segments.Length; j++)
                 {
-                    Vector3 a = d.Pos[i];
-                    Vector3 b = d.Pos[(i + 1) % n];
-                    Vector3 dir = b - a;
-                    if (dir.sqrMagnitude < 1e-4f)
+                    NetInfo.Segment seg = info.m_segments[j];
+                    if (seg.m_segmentMesh == null || seg.m_segmentMaterial == null)
                         continue;
-                    dir.Normalize();
-                    NetTool.RenderNode(d.Net, a, dir);
-                    NetTool.RenderSegment(d.Net, NetSegment.Flags.None, a, b, dir, -dir, false, false);
+
+                    nm.m_materialBlock.Clear();
+                    nm.m_materialBlock.SetMatrix(nm.ID_LeftMatrix, left);
+                    nm.m_materialBlock.SetMatrix(nm.ID_RightMatrix, right);
+                    nm.m_materialBlock.SetVector(nm.ID_MeshScale, scale);
+                    nm.m_materialBlock.SetColor(nm.ID_Color, info.m_color);
+                    nm.m_drawCallData.m_defaultCalls++;
+                    Graphics.DrawMesh(seg.m_segmentMesh, mid, Quaternion.identity, seg.m_segmentMaterial, info.m_prefabDataLayer, null, 0, nm.m_materialBlock);
                 }
             }
         }
