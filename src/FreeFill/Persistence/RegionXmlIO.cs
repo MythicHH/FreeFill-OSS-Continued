@@ -9,7 +9,7 @@ namespace FreeFill.Persistence
     public static class RegionXmlIO
     {
         /// <summary>Writes every fill (points, curve handles, style) below the given element.</summary>
-        public static void Save(System.Xml.XmlElement root, List<FillRegion> regions, bool withDecor = true)
+        public static void Save(System.Xml.XmlElement root, List<FillRegion> regions)
         {
             var doc = root.OwnerDocument;
 
@@ -47,8 +47,7 @@ namespace FreeFill.Persistence
                 WriteStyle(styleEl, s);
 
                 regionEl.AppendChild(styleEl);
-                if (withDecor)
-                    Decorations.WriteState(regionEl, region);
+                if (XX
                 root.AppendChild(regionEl);
             }
         }
@@ -57,7 +56,7 @@ namespace FreeFill.Persistence
         /// Reads fills below the given element into the list and returns how many were loaded. Old
         /// saves with whole-polygon smoothing are converted to plain vertices.
         /// </summary>
-        public static int Load(System.Xml.XmlElement root, List<FillRegion> into, bool withDecor = true)
+        public static int Load(System.Xml.XmlElement root, List<FillRegion> into)
         {
             int count = 0;
             foreach (System.Xml.XmlNode node in root.ChildNodes)
@@ -109,9 +108,6 @@ namespace FreeFill.Persistence
                 if (styleEl != null)
                     region.Style = ReadStyle(styleEl);
 
-                if (withDecor)
-                    Decorations.ReadState(regionEl, region);
-
                 if (region.IsValid)
                 {
                     region.Dirty = true;
@@ -138,6 +134,7 @@ namespace FreeFill.Persistence
             styleEl.SetAttribute("alpha", s.Alpha.ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("smart", s.SmartDetection ? "1" : "0");
             styleEl.SetAttribute("override", s.Override ? "1" : "0");
+            styleEl.SetAttribute("edge", ((int)s.EdgeLevel).ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("decorKind", ((int)s.DecorKind).ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("decorName", s.DecorName ?? string.Empty);
             styleEl.SetAttribute("decorSpacing", Float(s.DecorSpacing));
@@ -180,6 +177,8 @@ namespace FreeFill.Persistence
             int legacyFit = ParseInt(styleEl.GetAttribute("pavementFit"), legacyGrow ? 1 : 0);
             s.SmartDetection = ParseInt(styleEl.GetAttribute("smart"), legacyFit) != 0;
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
+            int edge = ParseInt(styleEl.GetAttribute("edge"), 0);
+            s.EdgeLevel = edge >= 1 && edge <= 2 ? (RoadEdge)edge : RoadEdge.Pavement;
             int dk = ParseInt(styleEl.GetAttribute("decorKind"), 0);
             s.DecorKind = dk >= 1 && dk <= 3 ? (DecorKind)dk : DecorKind.None;
             s.DecorName = styleEl.GetAttribute("decorName");

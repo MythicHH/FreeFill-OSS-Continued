@@ -54,13 +54,9 @@ namespace FreeFill.Data
         public int BuildingSig;
         public bool BuildingSigValid;
 
-        // Border decoration objects placed for this fill, and the bookkeeping of the update loop
-        // (the settings it last saw, when they last changed, and whether a replacement is running).
-        public DecorState Decor = new DecorState();
-        public int DecorWantedSig;
-        public float DecorWantedTime;
-        public float DecorCheckAt;
-        public volatile bool DecorBusy;
+        // Computed border decoration placements and when they were last built.
+        public Decorations.Placed DecorPlaced;
+        public float DecorBuiltAt;
 
         // Dithered fade band around the fill (mesh data) and the settings it was built for.
         public EdgeFade.Built FadeMesh;

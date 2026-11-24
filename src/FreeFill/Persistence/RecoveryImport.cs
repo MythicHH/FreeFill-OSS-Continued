@@ -32,7 +32,7 @@ namespace FreeFill.Persistence
 
                 var doc = new System.Xml.XmlDocument();
                 doc.Load(latest);
-                int count = RegionXmlIO.Load(doc.DocumentElement, RegionManager.Regions, false);
+                int count = RegionXmlIO.Load(doc.DocumentElement, RegionManager.Regions);
                 Log.Message($"imported {count} decal regions from {latest}.");
             }
             catch (Exception e)

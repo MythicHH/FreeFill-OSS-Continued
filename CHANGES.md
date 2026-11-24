@@ -1,3 +1,7 @@
+## Round 23 (0.21.0)
+- Smart detection follows the edge the fill was drawn from: starting on the ruin edge uses the ruin edge, on the pavement edge the pavement, on the road surface edge the road (new road-surface snap line inside the pavement). A shape that starts elsewhere takes the first road edge it snaps to. Obstacle cutting and corner fitting both use it; saved per fill.
+- Decorations are no longer game objects: like IMT fillers, the placements are computed and the props/trees/networks are rendered every frame (nothing is created in the city, nothing to clean up, no ids in the savegame).
+
 ## Round 22 (0.20.0)
 - Snapping: the outer edge of the brown ruined ground strip (1.5 m, `SnapHelper.RuinWidth`) along roads and round road ends is a snap target next to the pavement edge and the road end. Pavement fitting still uses the pavement only.
 - Right pane: Colour, Scaling, Spacing and Decorations are independent dropdowns (state remembered).

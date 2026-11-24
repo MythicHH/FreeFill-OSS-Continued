@@ -70,7 +70,7 @@ namespace FreeFill.Data
         }
 
         /// <summary>Appends the convex obstacle polygons that touch the XZ bounds (with a margin).</summary>
-        public static void Collect(Bounds bounds, List<Vector3[]> output)
+        public static void Collect(Bounds bounds, List<Vector3[]> output, RoadEdge level = RoadEdge.Pavement)
         {
             Vector3 min = bounds.min - new Vector3(2f, 0f, 2f);
             Vector3 max = bounds.max + new Vector3(2f, 0f, 2f);
@@ -81,7 +81,7 @@ namespace FreeFill.Data
             if ((x1 - x0 + 1) * (z1 - z0 + 1) > MaxCellsPerQuery)
             {
                 // Very large fill: one uncached pass.
-                CollectRaw(min, max, output);
+                CollectRaw(min, max, output, level);
                 return;
             }
             if (cells.Count > MaxCells)
@@ -92,7 +92,7 @@ namespace FreeFill.Data
             {
                 for (int cz = z0; cz <= z1; cz++)
                 {
-                    long key = ((long)cx << 32) ^ (uint)cz;
+                    long key = (((long)cx << 32) ^ (uint)cz) ^ ((long)level << 58);
                     Cell cell;
                     if (!cells.TryGetValue(key, out cell) || UnityEngine.Time.unscaledTime - cell.Time > CellLifetime)
                     {
@@ -100,7 +100,7 @@ namespace FreeFill.Data
                         cell.Polys = new List<Vector3[]>();
                         cell.Time = UnityEngine.Time.unscaledTime;
                         CollectRaw(new Vector3(cx * CellSize - 2f, 0f, cz * CellSize - 2f),
-                            new Vector3((cx + 1) * CellSize + 2f, 0f, (cz + 1) * CellSize + 2f), cell.Polys);
+                            new Vector3((cx + 1) * CellSize + 2f, 0f, (cz + 1) * CellSize + 2f), cell.Polys, level);
                         cells[key] = cell;
                     }
                     for (int i = 0; i < cell.Polys.Count; i++)
@@ -127,11 +127,11 @@ namespace FreeFill.Data
             return Overlaps(min, max, x0, z0, x1, z1);
         }
 
-        private static void CollectRaw(Vector3 min, Vector3 max, List<Vector3[]> output)
+        private static void CollectRaw(Vector3 min, Vector3 max, List<Vector3[]> output, RoadEdge level)
         {
             try
             {
-                CollectRoads(min, max, output);
+                CollectRoads(min, max, output, level);
                 CollectBuildings(min, max, output);
             }
             catch (System.Exception e)
@@ -178,7 +178,17 @@ namespace FreeFill.Data
             }
         }
 
-        private static void CollectRoads(Vector3 min, Vector3 max, List<Vector3[]> output)
+        /// <summary>How far (metres) the road area of a level lies outside the pavement edge (negative = inside).</summary>
+        private static float LevelShift(RoadEdge level, NetInfo info)
+        {
+            if (level == RoadEdge.Ruin)
+                return SnapHelper.RuinWidth;
+            if (level == RoadEdge.Road && info != null && info.m_pavementWidth > 0.5f)
+                return -info.m_pavementWidth;
+            return 0f;
+        }
+
+        private static void CollectRoads(Vector3 min, Vector3 max, List<Vector3[]> output, RoadEdge level)
         {
             if (!Singleton<NetManager>.exists)
                 return;
@@ -226,14 +236,14 @@ namespace FreeFill.Data
                     side1 = SnapHelper.MakeSide(sl, sld, sls, er, erd, ers);
                     side2 = SnapHelper.MakeSide(sr, srd, srs, el, eld, els);
                 }
-                AddStrip(side1, side2, tm, output);
+                AddStrip(side1, side2, LevelShift(level, info), tm, output);
             }
 
-            AddJunctions(nodes, segs, min, max, tm, output);
+            AddJunctions(nodes, segs, min, max, tm, output, level);
         }
 
         /// <summary>The road surface of a segment as convex strips between its two pavement edges.</summary>
-        private static void AddStrip(Bezier3 side1, Bezier3 side2, TerrainManager tm, List<Vector3[]> output)
+        private static void AddStrip(Bezier3 side1, Bezier3 side2, float shift, TerrainManager tm, List<Vector3[]> output)
         {
             float len = Mathf.Sqrt(SnapHelper.Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
@@ -248,12 +258,12 @@ namespace FreeFill.Data
                 float ox = p2.x - p1.x;
                 float oz = p2.z - p1.z;
                 float width = Mathf.Sqrt(ox * ox + oz * oz);
-                float inset = width > 1f ? Mathf.Min(Shrink, width * 0.5f) : 0f;
+                float inset = width > 1f ? Shrink - shift : 0f;
                 float ux = width > 1e-3f ? ox / width : 0f;
                 float uz = width > 1e-3f ? oz / width : 0f;
                 l[k] = new Vector3(p1.x + ux * inset, p1.y, p1.z + uz * inset);
                 r[k] = new Vector3(p2.x - ux * inset, p2.y, p2.z - uz * inset);
-                ok[k] = SnapHelper.RoadSampleOnGround(p1, tm) && SnapHelper.RoadSampleOnGround(p2, tm);
+                ok[k] = width - 2f * inset > 0.3f && SnapHelper.RoadSampleOnGround(p1, tm) && SnapHelper.RoadSampleOnGround(p2, tm);
             }
 
             int runStart = -1;
@@ -320,7 +330,7 @@ namespace FreeFill.Data
         }
 
         /// <summary>Junction areas as triangle fans from the node to the rounded pavement corners and the segment ends.</summary>
-        private static void AddJunctions(NetNode[] nodes, NetSegment[] segs, Vector3 min, Vector3 max, TerrainManager tm, List<Vector3[]> output)
+        private static void AddJunctions(NetNode[] nodes, NetSegment[] segs, Vector3 min, Vector3 max, TerrainManager tm, List<Vector3[]> output, RoadEdge level)
         {
             for (int n = 1; n < nodes.Length; n++)
             {
@@ -343,8 +353,22 @@ namespace FreeFill.Data
                     ushort id = nodeIds[q];
                     segs[id].CalculateCorner(id, true, nodeStart[q], true, out pl, out dl, out sl);
                     segs[id].CalculateCorner(id, true, nodeStart[q], false, out pr, out dr, out sr);
-                    if (SnapHelper.Sq2D(pl, pr) > 0.01f)
-                        output.Add(new[] { np, pl, pr });
+                    float js = LevelShift(level, segs[id].Info);
+                    float wx = pl.x - pr.x;
+                    float wz = pl.z - pr.z;
+                    float wl = Mathf.Sqrt(wx * wx + wz * wz);
+                    if (wl > 0.1f)
+                    {
+                        // Push both corners sideways by the level shift.
+                        float ux = wx / wl;
+                        float uz = wz / wl;
+                        if (wl + 2f * js > 0.3f)
+                        {
+                            pl = new Vector3(pl.x + ux * js, pl.y, pl.z + uz * js);
+                            pr = new Vector3(pr.x - ux * js, pr.y, pr.z - uz * js);
+                            output.Add(new[] { np, pl, pr });
+                        }
+                    }
                 }
                 if (cnt == 0)
                     continue;
@@ -352,6 +376,7 @@ namespace FreeFill.Data
                 {
                     // A lone road end is rounded like the game draws it; junctions get their kerb arcs.
                     Bezier3 curve;
+                    float arcShift = LevelShift(level, segs[nodeIds[q]].Info);
                     bool have = cnt == 1
                         ? SnapHelper.DeadEndCurve(segs, nodeIds[0], nodeStart[0], out curve)
                         : SnapHelper.NodeCorner(np, segs, q, (q + 1) % cnt, out curve);
@@ -365,7 +390,7 @@ namespace FreeFill.Data
                         float dz = np.z - p.z;
                         float lq = Mathf.Sqrt(dx * dx + dz * dz);
                         if (lq > 1e-3f)
-                            p = new Vector3(p.x + dx / lq * Shrink, p.y, p.z + dz / lq * Shrink);
+                            p = new Vector3(p.x + dx / lq * Mathf.Min(Shrink - arcShift, lq * 0.9f), p.y, p.z + dz / lq * Mathf.Min(Shrink - arcShift, lq * 0.9f));
                         if (k > 0)
                             output.Add(new[] { np, prev, p });
                         prev = p;

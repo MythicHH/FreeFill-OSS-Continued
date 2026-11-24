@@ -264,7 +264,6 @@ namespace FreeFill.Data
             int rendered = 0;
             float maxDist = ModSettings.RenderDistance.value > 0 ? ModSettings.RenderDistance.value : float.MaxValue;
 
-            Decorations.Update();
             PropagateDirty();
             int rebuilds = 0;
             Plane[] frustum = cam != null ? GeometryUtility.CalculateFrustumPlanes(cam) : null;
@@ -317,6 +316,7 @@ namespace FreeFill.Data
 
                     region.CachedData.Render();
                     EdgeFade.Draw(region);
+                    Decorations.Render(cameraInfo, region);
                     rendered++;
                 }
                 catch (System.Exception e)
@@ -413,7 +413,7 @@ namespace FreeFill.Data
 
                 // Any other corner close to a pavement edge is attracted to it.
                 Vector3 q;
-                fitted.Points.Add(FreeFill.Tool.SnapHelper.FitToRoadEdge(p, FitDistance, out q) ? q : p);
+                fitted.Points.Add(FreeFill.Tool.SnapHelper.FitToRoadEdge(p, FitDistance, region.Style.EdgeLevel, out q) ? q : p);
                 fitted.Handles.Add(region.Handles[i]);
             }
             return fitted.GetOutline();
@@ -465,7 +465,7 @@ namespace FreeFill.Data
             if (!style.SmartDetection || style.Override || pieces.Count == 0)
                 return pieces;
             var cuts = new List<Vector3[]>();
-            Obstacles.Collect(bounds, cuts);
+            Obstacles.Collect(bounds, cuts, style.EdgeLevel);
             return Subtract(pieces, cuts);
         }
 

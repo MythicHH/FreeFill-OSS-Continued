@@ -490,6 +490,7 @@ namespace FreeFill.Tool
                 rectDragging = false;
                 pressScreen = Input.mousePosition;
                 pressSnap = SnapForClick();
+                NoteEdge(pressSnap);
                 return;
             }
 
@@ -507,6 +508,7 @@ namespace FreeFill.Tool
         /// <summary>Places a polygon point (closes the polygon when the first point is hit).</summary>
         private void AddPolygonPoint(SnapResult sr)
         {
+            NoteEdge(sr);
             if (sr.Kind == SnapKind.Close && pending.Count >= 3)
             {
                 ClosePolygon();
@@ -1615,9 +1617,33 @@ namespace FreeFill.Tool
                 FreeFillUI.CloseTool();
         }
 
+        // True once a point of the shape being drawn snapped to a road edge (it decides the edge smart detection uses).
+        private bool edgeFromRoad;
+
+        /// <summary>
+        /// Smart detection uses the road edge the shape was started from: ruin edge, pavement edge or
+        /// road surface edge; a shape that starts elsewhere takes the first road edge it snaps to.
+        /// </summary>
+        private void NoteEdge(SnapResult sr)
+        {
+            if (edgeFromRoad)
+                return;
+            DecalStyle style = FreeFillUI.CurrentStyle;
+            if (sr.HasRoadLevel)
+            {
+                style.EdgeLevel = sr.RoadLevel;
+                edgeFromRoad = true;
+            }
+            else if (pending.Count == 0)
+            {
+                style.EdgeLevel = RoadEdge.Pavement;
+            }
+        }
+
         /// <summary>Clears every draft and drag state.</summary>
         private void ClearPending()
         {
+            edgeFromRoad = false;
             pending.Clear();
             pendingHandles.Clear();
             pendingKinds.Clear();

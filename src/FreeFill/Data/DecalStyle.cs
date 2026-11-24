@@ -65,6 +65,9 @@ namespace FreeFill.Data
         // smart detection roads and buildings). When off it does not cover anything already there.
         public bool Override = false;
 
+        // Which road edge smart detection uses (set by what the fill was drawn from).
+        public RoadEdge EdgeLevel = RoadEdge.Pavement;
+
         // Border decoration: a prop, tree or network placed along the edge of the fill.
         public DecorKind DecorKind = DecorKind.None;
 
@@ -111,6 +114,7 @@ namespace FreeFill.Data
             RandomOn = o.RandomOn;
             SmartDetection = o.SmartDetection;
             Override = o.Override;
+            EdgeLevel = o.EdgeLevel;
             DecorKind = o.DecorKind;
             DecorName = o.DecorName;
             DecorSpacing = o.DecorSpacing;

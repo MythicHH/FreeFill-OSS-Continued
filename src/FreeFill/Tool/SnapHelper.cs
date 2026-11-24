@@ -37,6 +37,10 @@ namespace FreeFill.Tool
         public Vector3 EdgeB;
         public bool HasEdge;
 
+        // The road edge (road surface, pavement or ruin) the position lies on, when it snapped to one.
+        public bool HasRoadLevel;
+        public RoadEdge RoadLevel;
+
         // Number of lines and points the position lies on at the same time.
         public int Constraints;
 
@@ -77,8 +81,8 @@ namespace FreeFill.Tool
         public bool ExtendEnd;
         public bool Curved;
 
-        // True for the outer edge of the ruined ground strip (not the pavement edge itself).
-        public bool Ruin;
+        // Which road edge this chain follows.
+        public RoadEdge Level;
     }
 
     /// <summary>
@@ -304,6 +308,7 @@ namespace FreeFill.Tool
         {
             var res = new SnapResult { Position = candidate, Kind = SnapKind.None };
             Guides.Clear();
+            chainBuf.Clear();
 
             float r = WorldRadius(candidate);
             BeginQuery(candidate, r);
@@ -534,7 +539,39 @@ namespace FreeFill.Tool
                 }
             }
             res.Constraints = count;
+            RoadEdge edge;
+            if (LevelAt(pos, out edge))
+            {
+                res.HasRoadLevel = true;
+                res.RoadLevel = edge;
+            }
             return res;
+        }
+
+        /// <summary>The road edge chain (gathered for this snap) that passes through a position, if any.</summary>
+        private static bool LevelAt(Vector3 pos, out RoadEdge level)
+        {
+            level = RoadEdge.Pavement;
+            float best = 0.35f * 0.35f;
+            bool found = false;
+            for (int ci = 0; ci < chainBuf.Count; ci++)
+            {
+                Vector3[] cp = chainBuf[ci].Pts;
+                for (int k = 0; k < cp.Length - 1; k++)
+                {
+                    Vector2 pr = ProjectToSegment2D(pos, cp[k], cp[k + 1]);
+                    float qx = pr.x - pos.x;
+                    float qz = pr.y - pos.z;
+                    float d = qx * qx + qz * qz;
+                    if (d < best)
+                    {
+                        best = d;
+                        level = chainBuf[ci].Level;
+                        found = true;
+                    }
+                }
+            }
+            return found;
         }
 
         /// <summary>
@@ -1055,14 +1092,14 @@ namespace FreeFill.Tool
                 float margin = r + 2f;
                 if (!BezierNear(side1, center, margin) && !BezierNear(side2, center, margin))
                     continue;
-                AddSideChains(side1, side2, tm, output);
+                AddSideChains(side1, side2, segs[i].Info != null ? segs[i].Info.m_pavementWidth : 0f, tm, output);
             }
 
             AddNodeChains(nodes, segs, center, r, tm, output);
         }
 
         /// <summary>Samples both edges of a segment together so they can be moved inward by the same amount.</summary>
-        private static void AddSideChains(Bezier3 side1, Bezier3 side2, TerrainManager tm, List<RoadChain> output)
+        private static void AddSideChains(Bezier3 side1, Bezier3 side2, float pavement, TerrainManager tm, List<RoadChain> output)
         {
             float len = Mathf.Sqrt(Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
@@ -1070,8 +1107,12 @@ namespace FreeFill.Tool
             var c2 = new Vector3[steps + 1];
             var r1 = new Vector3[steps + 1];
             var r2 = new Vector3[steps + 1];
+            var a1 = new Vector3[steps + 1];
+            var a2 = new Vector3[steps + 1];
             var ok = new bool[steps + 1];
+            var okRoad = new bool[steps + 1];
             bool ruin = false;
+            bool roadEdge = false;
             for (int k = 0; k <= steps; k++)
             {
                 float t = (float)k / steps;
@@ -1087,6 +1128,10 @@ namespace FreeFill.Tool
                 c2[k] = new Vector3(p2.x - ux * inset, p2.y, p2.z - uz * inset);
                 float outer = width > 1f ? RuinWidth : 0f;
                 ruin |= outer > 0f;
+                float asphalt = width > 2f * pavement + 1f && pavement > 0.5f ? inset + pavement : 0f;
+                roadEdge |= asphalt > 0f;
+                a1[k] = new Vector3(p1.x + ux * asphalt, p1.y, p1.z + uz * asphalt);
+                a2[k] = new Vector3(p2.x - ux * asphalt, p2.y, p2.z - uz * asphalt);
                 r1[k] = new Vector3(p1.x - ux * outer, p1.y, p1.z - uz * outer);
                 r2[k] = new Vector3(p2.x + ux * outer, p2.y, p2.z + uz * outer);
                 ok[k] = RoadSampleOnGround(p1, tm) && RoadSampleOnGround(p2, tm);
@@ -1094,16 +1139,23 @@ namespace FreeFill.Tool
             EmitRuns(c1, ok, steps, true, output);
             EmitRuns(c2, ok, steps, true, output);
 
+            // The edge of the road surface inside the pavement.
+            if (roadEdge)
+            {
+                EmitRuns(a1, ok, steps, true, output, RoadEdge.Road);
+                EmitRuns(a2, ok, steps, true, output, RoadEdge.Road);
+            }
+
             // The outer edge of the ruined ground strip along both sides.
             if (ruin)
             {
-                EmitRuns(r1, ok, steps, true, output, true);
-                EmitRuns(r2, ok, steps, true, output, true);
+                EmitRuns(r1, ok, steps, true, output, RoadEdge.Ruin);
+                EmitRuns(r2, ok, steps, true, output, RoadEdge.Ruin);
             }
         }
 
         /// <summary>Turns runs of valid samples into chains.</summary>
-        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output, bool ruin = false)
+        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output, RoadEdge level = RoadEdge.Pavement)
         {
             int start = -1;
             for (int k = 0; k <= steps + 1; k++)
@@ -1125,7 +1177,7 @@ namespace FreeFill.Tool
                         chain.ExtendStart = extendEnds && start == 0;
                         chain.ExtendEnd = extendEnds && end == steps;
                         chain.Curved = ChainDeviation(pts) > 0.25f;
-                        chain.Ruin = ruin;
+                        chain.Level = level;
                         output.Add(chain);
                     }
                     start = -1;
@@ -1381,7 +1433,7 @@ namespace FreeFill.Tool
                 float l = Mathf.Sqrt(dx * dx + dz * dz);
                 outer[k] = l > 1e-3f ? new Vector3(p.x - dx / l * RuinWidth, p.y, p.z - dz / l * RuinWidth) : p;
             }
-            EmitRuns(outer, ok, steps, false, output, true);
+            EmitRuns(outer, ok, steps, false, output, RoadEdge.Ruin);
             for (int i = before; i < output.Count; i++)
             {
                 RoadChain ch = output[i];
@@ -1506,7 +1558,7 @@ namespace FreeFill.Tool
         /// Smart detection: the closest point on a road pavement edge within maxDist. False when no
         /// edge is near, so nothing that is not there is fitted to.
         /// </summary>
-        public static bool FitToRoadEdge(Vector3 p, float maxDist, out Vector3 fitted)
+        public static bool FitToRoadEdge(Vector3 p, float maxDist, RoadEdge level, out Vector3 fitted)
         {
             fitted = p;
             try
@@ -1517,7 +1569,7 @@ namespace FreeFill.Tool
                 bool found = false;
                 for (int ci = 0; ci < fitBuf.Count; ci++)
                 {
-                    if (fitBuf[ci].Ruin)
+                    if (fitBuf[ci].Level != level)
                         continue;
                     Vector3[] cp = fitBuf[ci].Pts;
                     for (int k = 0; k < cp.Length - 1; k++)

@@ -83,7 +83,7 @@ namespace FreeFill.Data
                 h = h * 31 + Mathf.RoundToInt(s.Tiling.x * 100f);
                 h = h * 31 + Mathf.RoundToInt(s.Tiling.y * 100f);
                 h = h * 31 + (s.Color.HasValue ? s.Color.Value.r * 65536 + s.Color.Value.g * 256 + s.Color.Value.b : -1);
-                h = h * 31 + (s.SmartDetection && !s.Override ? 1 : 0);
+                h = h * 31 + (s.SmartDetection && !s.Override ? 1 + (int)s.EdgeLevel : 0);
                 return h;
             }
         }
@@ -217,7 +217,7 @@ namespace FreeFill.Data
                     min = Vector3.Min(min, outline[i]);
                     max = Vector3.Max(max, outline[i]);
                 }
-                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(2f * w, 0f, 2f * w)), obstacles);
+                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(2f * w, 0f, 2f * w)), obstacles, s.EdgeLevel);
             }
 
             Color[] pal = GetPalette(decal);
