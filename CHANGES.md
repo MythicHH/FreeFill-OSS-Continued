@@ -1,3 +1,6 @@
+## 0.22.1
+- Distance `~`: root cause fixed. Sliders report their own value when resized, shown or moved by the layout; the panel treated that as a change by the player, wrote a number over the `~` and (after release) applied the master value to both X and Z. Events carrying the value the panel itself set are now ignored (and cancel a pending change). The per-frame text check was removed again.
+
 ## Round 24 (0.22.0)
 - Removed the fade and all its code. The Spacing dropdown is now called Distance.
 - Decorations: any number of entries, in two zones (Edge | Fill, dual button). Fill entries are spread on a jittered grid inside the fill. New entries and entries without an asset have greyed-out sliders.

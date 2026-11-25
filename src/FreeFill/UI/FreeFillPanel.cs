@@ -43,6 +43,10 @@ namespace FreeFill.UI
             public float Last = float.NaN;
             public bool LastAmb;
 
+            // Value the slider was last set to by the panel itself (NaN = not set yet). An event with this
+            // value did not come from the player.
+            public float Shown = float.NaN;
+
             // Text format of the field, and the value of the row that changes the look (baking a tile
             // is slow), which is applied when the slider is released.
             public string Format = "0";
@@ -503,6 +507,16 @@ namespace FreeFill.UI
             {
                 if (refreshing)
                     return;
+
+                // The slider also reports its own value when it is resized, shown or moved by the layout.
+                // Such an event is not a change by the player and must not apply a value (it would, for
+                // example, make the master distance overwrite different X and Z spacings) or replace the "~".
+                if (!float.IsNaN(row.Shown) && Mathf.Abs(v - row.Shown) < Mathf.Max(row.Slider.stepSize * 0.5f, 1e-5f))
+                {
+                    row.HasPending = false;
+                    row.Last = float.NaN;
+                    return;
+                }
                 if (row.Debounce)
                 {
                     // Applied on release: baking a new tile at every step would stall the game.
@@ -801,10 +815,11 @@ namespace FreeFill.UI
             row.Mult = scale;
             if (row.Field.hasFocus || row.HasPending)
                 return;
-            if (!float.IsNaN(row.Last) && Mathf.Approximately(row.Last, value) && row.LastAmb == ambiguous && ambiguous == (row.Field.text == "~"))
+            if (!float.IsNaN(row.Last) && Mathf.Approximately(row.Last, value) && row.LastAmb == ambiguous)
                 return;
             row.Last = value;
             row.LastAmb = ambiguous;
+            row.Shown = value;
             if (!Mathf.Approximately(row.Slider.value, value))
                 row.Slider.value = value;
             string text = ambiguous ? "~" : (value * scale).ToString(format, CultureInfo.InvariantCulture) + suffix;
