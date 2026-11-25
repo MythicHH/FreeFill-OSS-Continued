@@ -1037,6 +1037,8 @@ namespace FreeFill.Tool
                 if (sp.z <= 0f)
                     continue;
                 float d = Vector2.Distance(new Vector2(sp.x, sp.y), Input.mousePosition);
+                Vector3 ea = selected.Points[ed];
+                Vector3 eb = selected.Points[(ed + 1) % selected.Points.Count];
                 float limit = BendDotPixels(cam, ea, eb, selected.Handles[ed].HasValue) + 5f;
                 if (d < limit && d < bestDist)
                 {
