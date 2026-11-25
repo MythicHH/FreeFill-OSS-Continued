@@ -1037,7 +1037,8 @@ namespace FreeFill.Tool
                 if (sp.z <= 0f)
                     continue;
                 float d = Vector2.Distance(new Vector2(sp.x, sp.y), Input.mousePosition);
-                if (d < bestDist)
+                float limit = BendDotPixels(cam, ea, eb, selected.Handles[ed].HasValue) + 5f;
+                if (d < limit && d < bestDist)
                 {
                     bestDist = d;
                     best = ed;
@@ -1728,6 +1729,19 @@ namespace FreeFill.Tool
             return bestEdge;
         }
 
+        /// <summary>Size (pixels) of the bend dot of an edge: it follows the length of the edge on the screen, like the centre ring follows the fill.</summary>
+        private static float BendDotPixels(Camera cam, Vector3 ea, Vector3 eb, bool curved)
+        {
+            if (cam == null)
+                return 5f;
+            Vector3 a = cam.WorldToScreenPoint(ea);
+            Vector3 b = cam.WorldToScreenPoint(eb);
+            if (a.z <= 0f || b.z <= 0f)
+                return 4f;
+            float len = Vector2.Distance(new Vector2(a.x, a.y), new Vector2(b.x, b.y));
+            return Mathf.Clamp(len * 0.06f, 3.5f, 12f) * (curved ? 1.25f : 1f);
+        }
+
         /// <summary>
         /// Edge whose bend dot (the middle of the edge or of its curve) is under the mouse, or -1.
         /// </summary>
@@ -1739,7 +1753,7 @@ namespace FreeFill.Tool
             selected.EnsureHandles();
             int count = selected.Points.Count;
             int best = -1;
-            float bestDist = 11f;
+            float bestDist = float.MaxValue;
             for (int ed = 0; ed < count; ed++)
             {
                 if (curvedOnly && !selected.Handles[ed].HasValue)
@@ -2290,7 +2304,7 @@ namespace FreeFill.Tool
                     Vector3 ea = selected.Points[i];
                     Vector3 eb = selected.Points[(i + 1) % pc];
                     Vector3 mid = curved ? FillRegion.MidOfHandle(ea, eb, selected.Handles[i].Value) : (ea + eb) * 0.5f;
-                    float rad = Mathf.Clamp(SnapHelper.WorldPerPixel(mid) * (curved ? 4f : 3f), 0.2f, 4f);
+                    float rad = SnapHelper.WorldPerPixel(mid) * BendDotPixels(Camera.main, ea, eb, curved);
                     Color c = (bendingEdge && i == bendEdge) ? Color.yellow
                         : (curved ? new Color(0.75f, 0.55f, 1f, 0.95f) : new Color(1f, 1f, 1f, 0.5f));
                     overlay.DrawCircle(cameraInfo, c, mid, rad * 2f, mid.y - 5f, mid.y + 5f, false, true);

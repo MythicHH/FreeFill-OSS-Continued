@@ -55,13 +55,9 @@ namespace FreeFill.Data
         public bool BuildingSigValid;
 
         // Computed border decoration placements and when they were last built.
-        public Decorations.Placed DecorPlaced;
+        public Decorations.Placed[] DecorPlaced;
+        public int DecorSig;
         public float DecorBuiltAt;
-
-        // Dithered fade band around the fill (mesh data) and the settings it was built for.
-        public EdgeFade.Built FadeMesh;
-        public int FadeSig;
-        public float FadeBuiltAt;
 
         // Cached bounds of the outline.
         public Bounds Bounds;
@@ -227,11 +223,6 @@ namespace FreeFill.Data
         /// <summary>Frees the render data; it is rebuilt on the next draw.</summary>
         public void ReleaseRender()
         {
-            if (FadeMesh != null)
-            {
-                FadeMesh.Dispose();
-                FadeMesh = null;
-            }
             if (CachedData != null)
             {
                 CachedData.Dispose();

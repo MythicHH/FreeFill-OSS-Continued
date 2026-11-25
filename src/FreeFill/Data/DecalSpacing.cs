@@ -17,7 +17,7 @@ namespace FreeFill.Data
 
         // Random placement: step of the amount, and the number of copies per side of the baked tile.
         public const float RandomStep = 0.05f;
-        private const int RandomCells = 6;
+        private const int RandomCells = 10;
 
         /// <summary>Rounds the random amount to its step and clamps it to 0..1.</summary>
         public static float QuantizeRandom(float r)
@@ -385,6 +385,7 @@ namespace FreeFill.Data
             var posX = new float[ncopy];
             var posZ = new float[ncopy];
             var flips = new bool[ncopy];
+            var flipsZ = new bool[ncopy];
             if (cells > 1)
             {
                 for (int ci = 0; ci < ncopy; ci++)
@@ -417,6 +418,7 @@ namespace FreeFill.Data
                     posX[ci] = bx;
                     posZ[ci] = bz;
                     flips[ci] = NextRand(ref seed) < 0.5f;
+                    flipsZ[ci] = NextRand(ref seed) < 0.5f;
                 }
             }
 
@@ -429,11 +431,15 @@ namespace FreeFill.Data
                     float fx = ((cxi + 0.5f) / cells);
                     float fz = ((cyi + 0.5f) / cells);
                     bool flip = false;
+                    bool flipZ = false;
                     if (cells > 1)
                     {
-                        fx = Mathf.Lerp(fx, posX[copy], randomAmount);
-                        fz = Mathf.Lerp(fz, posZ[copy], randomAmount);
+                        // The lattice fades out quickly: half the slider is already (nearly) fully random.
+                        float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(randomAmount / 0.6f));
+                        fx = Mathf.Lerp(fx, posX[copy], t);
+                        fz = Mathf.Lerp(fz, posZ[copy], t);
                         flip = randomAmount > 0.01f && flips[copy];
+                        flipZ = randomAmount > 0.01f && flipsZ[copy];
                     }
                     int ox = Mathf.RoundToInt(fx * tw) - wk / 2;
                     int oy = Mathf.RoundToInt(fz * th) - hk / 2;
@@ -443,7 +449,7 @@ namespace FreeFill.Data
                     for (int sy = 0; sy < hk; sy++)
                     {
                         int rowDst = Mod(oy + sy, th) * tw;
-                        int rowSrc = sy * wk;
+                        int rowSrc = (flipZ ? hk - 1 - sy : sy) * wk;
                         for (int sx = 0; sx < wk; sx++)
                         {
                             int si = rowSrc + (flip ? wk - 1 - sx : sx);

@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill";
-        public const string ModVersion = "0.21.0";
+        public const string ModVersion = "0.22.0";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => "FreeFill " + L.Get("mod_name") + " " + ModVersion;

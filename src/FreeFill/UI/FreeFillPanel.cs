@@ -33,6 +33,11 @@ namespace FreeFill.UI
             public UISlider Slider;
             public UITextField Field;
             public IconButton Reset;
+            public UILabel Label;
+
+            // Whether the row can be used, and whether its value differs from the default (the reset button is only active then).
+            public bool Enabled = true;
+            public bool Changed = true;
 
             // Value last shown (NaN forces the text to be rewritten).
             public float Last = float.NaN;
@@ -56,7 +61,8 @@ namespace FreeFill.UI
         private IconButton drawBtn, editBtn, undoBtn, redoBtn, deleteBtn;
         private IconButton straightBtn, guidesBtn, curvesBtn, networksBtn, buildingsBtn, decalsBtn;
         private IconButton smartBtn, overBtn;
-        private IconButton paneArrow, randomToggle;
+        private IconButton paneArrow;
+        private UIButton randomBar;
         private UIPanel paneStrip, paneContent;
         private UIDragHandle dragHandle;
         private IconButton closeBtn;
@@ -72,13 +78,32 @@ namespace FreeFill.UI
         }
 
         private readonly System.Collections.Generic.List<Section> sections = new System.Collections.Generic.List<Section>();
-        private UIButton decorButton;
-        private ThumbView decorThumb;
-        private UILabel decorLabel;
-        private IconButton decorClear, fadeToggle;
-        private SliderRow decorGapRow, decorOffsetRow, decorAngleRow, fadeWidthRow;
+        // Decorations: which zone is shown, and the controls of the entries of that zone.
+        private sealed class EntryUI
+        {
+            public int Index;
+            public UIButton Pick;
+            public ThumbView Thumb;
+            public UILabel Label;
+            public IconButton Remove;
+            public SliderRow Gap, Mid, Angle;
+            public string Shown;
+        }
+
+        private DecorZone decorZone = DecorZone.Edge;
+        private UIPanel decorBody;
+        private Section decorSection;
+        private UIButton zoneEdgeBtn, zoneFillBtn;
+        private readonly System.Collections.Generic.List<EntryUI> entryUIs = new System.Collections.Generic.List<EntryUI>();
+        private string decorLayoutKey;
         private DecorBrowser decorBrowser;
-        private string shownDecor;
+
+        // Scrolling of the right pane.
+        private float scrollY;
+        private float contentHeight;
+        private UIPanel scrollBar;
+        private const float PaneMaxHeight = 520f;
+        private const float HeaderHeight = 32f;
 
         private UIButton decalButton;
         private ThumbView decalThumb;
@@ -213,7 +238,10 @@ namespace FreeFill.UI
             paneStrip.color = new Color32(150, 156, 166, 255);
             paneStrip.size = new Vector2(StripW, 100f);
             paneStrip.relativePosition = new Vector3(LeftW, 40f);
+            paneStrip.tooltip = L.Get("tt_pane");
             paneStrip.eventClick += (c, p) => TogglePane();
+            paneStrip.eventMouseEnter += (c, p) => paneStrip.color = new Color32(196, 202, 212, 255);
+            paneStrip.eventMouseLeave += (c, p) => paneStrip.color = new Color32(150, 156, 166, 255);
             paneArrow = new IconButton(paneStrip, "arrow_left", string.Empty, 22f, () => { });
             paneArrow.Button.relativePosition = new Vector3(2f, 6f);
             paneArrow.Button.isInteractive = false;
@@ -221,6 +249,13 @@ namespace FreeFill.UI
             paneContent = root.AddUIComponent<UIPanel>();
             paneContent.size = new Vector2(GroupWidth, 400f);
             paneContent.relativePosition = new Vector3(RightX, 40f);
+            paneContent.clipChildren = true;
+            paneContent.eventMouseWheel += (c, p) =>
+            {
+                scrollY -= p.wheelDelta * 40f;
+                LayoutSections();
+                p.Use();
+            };
 
             string[] letters = { "R", "G", "B" };
             Color32[] letterColors = { new Color32(205, 40, 40, 255), new Color32(30, 145, 50, 255), new Color32(40, 90, 220, 255) };
@@ -248,50 +283,19 @@ namespace FreeFill.UI
             scaleRow = AddRow(scaleBody, 7f + 2f * RowHeight, L.Get("lbl_scale"), dark, 0.25f, 5f, 0.01f, 0.05f,
                 OnScale, ParsePercent, () => OnScale(1f), false);
 
-            // Spacing.
-            UIPanel spaceBody = AddSection(L.Get("lbl_spacing"), ModSettings.SectionSpacing, 4f * RowHeight + 14f);
+            // Distance (X and Z spacing, random placement).
+            UIPanel spaceBody = AddSection(L.Get("lbl_distance"), ModSettings.SectionSpacing, 4f * RowHeight + 14f);
             spaceXRow = AddRow(spaceBody, 7f, "X", red, DecalSpacing.MinDistance, DecalSpacing.MaxDistance, DecalSpacing.Step, 0.1f,
                 v => OnSpacing(0, v), ParseDistance, () => OnSpacing(0, 1f), true);
             spaceZRow = AddRow(spaceBody, 7f + RowHeight, "Z", blue, DecalSpacing.MinDistance, DecalSpacing.MaxDistance, DecalSpacing.Step, 0.1f,
                 v => OnSpacing(1, v), ParseDistance, () => OnSpacing(1, 1f), true);
-            randomToggle = new IconButton(spaceBody, "random", L.Get("lbl_random_on"), 22f, ToggleRandom);
-            randomToggle.Button.relativePosition = new Vector3(8f, 7f + 2f * RowHeight + 2f);
-            UILabel randomLabel = AddLabel(spaceBody, L.Get("lbl_random_on"), 38f, 7f + 2f * RowHeight + 7f, 0.75f);
-            randomLabel.textColor = dark;
+            randomBar = AddBarButton(spaceBody, L.Get("lbl_random_on"), L.Get("lbl_random_on"), 8f, 7f + 2f * RowHeight + 1f, GroupWidth - 16f, 24f, ToggleRandom);
             randomRow = AddRow(spaceBody, 7f + 3f * RowHeight, null, null, 0f, 1f, DecalSpacing.RandomStep, 0.05f,
                 OnRandom, ParsePercent, () => OnRandom(0f), true);
 
-            // Decorations: border objects and the fade.
-            float decorH = 44f + 3f * RowHeight + 2f * RowHeight + 14f;
-            UIPanel decorBody = AddSection(L.Get("lbl_decor"), ModSettings.SectionDecor, decorH);
-            decorButton = decorBody.AddUIComponent<UIButton>();
-            decorButton.atlas = UiAtlas.Game;
-            decorButton.size = new Vector2(IconSize, IconSize);
-            decorButton.relativePosition = new Vector3(8f, 6f);
-            decorButton.normalBgSprite = "OptionBase";
-            decorButton.hoveredBgSprite = "OptionBaseHovered";
-            decorButton.pressedBgSprite = "OptionBasePressed";
-            decorButton.tooltip = L.Get("tt_decor");
-            decorButton.eventClick += (c, p) => decorBrowser.Toggle();
-            decorThumb = new ThumbView(decorButton, new Vector2(IconSize - 4f, IconSize - 4f), new Vector2(2f, 2f));
-            decorLabel = AddLabel(decorBody, string.Empty, 8f + IconSize + 8f, 17f, 0.8f);
-            decorLabel.autoSize = false;
-            decorLabel.size = new Vector2(GroupWidth - IconSize - 2f * 8f - 8f - 30f, 20f);
-            decorLabel.textColor = dark;
-            decorClear = new IconButton(decorBody, "reset", L.Get("tt_decor_clear"), 22f, ClearDecoration);
-            decorClear.Button.relativePosition = new Vector3(GroupWidth - 8f - 22f, 13f);
-            decorGapRow = AddRow(decorBody, 44f, L.Get("lbl_decor_gap"), dark, 1f, 64f, 0.5f, 1f,
-                OnDecorGap, ParseNumber, () => OnDecorGap(8f), true);
-            decorOffsetRow = AddRow(decorBody, 44f + RowHeight, L.Get("lbl_decor_offset"), dark, -10f, 10f, 0.1f, 0.5f,
-                OnDecorOffset, ParseNumber, () => OnDecorOffset(0f), true);
-            decorAngleRow = AddRow(decorBody, 44f + 2f * RowHeight, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
-                OnDecorAngle, ParseNumber, () => OnDecorAngle(0f), true);
-            fadeToggle = new IconButton(decorBody, "fade", L.Get("tt_fade"), 22f, ToggleFade);
-            fadeToggle.Button.relativePosition = new Vector3(8f, 44f + 3f * RowHeight + 2f);
-            UILabel fadeLabel = AddLabel(decorBody, L.Get("lbl_fade"), 38f, 44f + 3f * RowHeight + 7f, 0.75f);
-            fadeLabel.textColor = dark;
-            fadeWidthRow = AddRow(decorBody, 44f + 4f * RowHeight, null, null, 0.5f, 20f, 0.5f, 1f,
-                OnFadeWidth, ParseNumber, () => OnFadeWidth(4f), true);
+            // Decorations along the edge and inside of the fill.
+            decorSection = AddSectionFull(L.Get("lbl_decor"), ModSettings.SectionDecor, 80f);
+            decorBody = decorSection.Body;
 
             LayoutSections();
 
@@ -315,7 +319,7 @@ namespace FreeFill.UI
         }
 
         /// <summary>A dropdown of the right pane: a header button that shows or hides its body.</summary>
-        private UIPanel AddSection(string title, ColossalFramework.SavedBool open, float bodyHeight)
+        private Section AddSectionFull(string title, ColossalFramework.SavedBool open, float bodyHeight)
         {
             var sec = new Section();
             sec.Title = title;
@@ -323,18 +327,19 @@ namespace FreeFill.UI
 
             sec.Header = paneContent.AddUIComponent<UIButton>();
             sec.Header.atlas = UiAtlas.Game;
-            sec.Header.size = new Vector2(GroupWidth, 26f);
+            sec.Header.size = new Vector2(GroupWidth, HeaderHeight);
             sec.Header.normalBgSprite = "ButtonMenu";
             sec.Header.hoveredBgSprite = "ButtonMenuHovered";
             sec.Header.pressedBgSprite = "ButtonMenuPressed";
             sec.Header.text = title;
             sec.Header.textScale = 0.8f;
             sec.Header.textHorizontalAlignment = UIHorizontalAlignment.Left;
-            sec.Header.textPadding = new RectOffset(28, 4, 6, 0);
+            sec.Header.textVerticalAlignment = UIVerticalAlignment.Middle;
+            sec.Header.textPadding = new RectOffset(10, 4, 0, 0);
             sec.Arrow = sec.Header.AddUIComponent<UITextureSprite>();
             sec.Arrow.isInteractive = false;
-            sec.Arrow.size = new Vector2(20f, 20f);
-            sec.Arrow.relativePosition = new Vector3(4f, 3f);
+            sec.Arrow.size = new Vector2(22f, 22f);
+            sec.Arrow.relativePosition = new Vector3((GroupWidth - 22f) * 0.5f, (HeaderHeight - 22f) * 0.5f);
             sec.Header.eventClick += (c, p) =>
             {
                 sec.Open.value = !sec.Open.value;
@@ -343,18 +348,34 @@ namespace FreeFill.UI
 
             sec.Body = AddSliderPanel(paneContent, 0f, 0f, bodyHeight, GroupWidth);
             sections.Add(sec);
-            return sec.Body;
+            return sec;
         }
 
-        /// <summary>Stacks the headers and the open bodies and sizes the panel to fit.</summary>
+        private UIPanel AddSection(string title, ColossalFramework.SavedBool open, float bodyHeight)
+        {
+            return AddSectionFull(title, open, bodyHeight).Body;
+        }
+
+        /// <summary>Stacks the headers and the open bodies, scrolled, and sizes the panel to fit.</summary>
         private void LayoutSections()
         {
             float ry = 0f;
             for (int i = 0; i < sections.Count; i++)
             {
+                ry += HeaderHeight + 2f;
+                if (sections[i].Open.value)
+                    ry += sections[i].Body.height + 4f;
+            }
+            contentHeight = ry;
+            float view = Mathf.Min(contentHeight, PaneMaxHeight);
+            scrollY = Mathf.Clamp(scrollY, 0f, Mathf.Max(0f, contentHeight - view));
+
+            float y = -scrollY;
+            for (int i = 0; i < sections.Count; i++)
+            {
                 Section sec = sections[i];
-                sec.Header.relativePosition = new Vector3(0f, ry);
-                ry += 28f;
+                sec.Header.relativePosition = new Vector3(0f, y);
+                y += HeaderHeight + 2f;
                 bool open = sec.Open.value;
                 Texture2D tex = UiAtlas.Icon(open ? "arrow_down" : "arrow_right", IconState.Normal);
                 if (tex != null)
@@ -362,14 +383,66 @@ namespace FreeFill.UI
                 sec.Body.isVisible = open;
                 if (open)
                 {
-                    sec.Body.relativePosition = new Vector3(0f, ry);
-                    ry += sec.Body.height + 4f;
+                    sec.Body.relativePosition = new Vector3(0f, y);
+                    y += sec.Body.height + 4f;
                 }
             }
-            rightBottom = 40f + ry;
-            paneContent.height = ry;
+
+            paneContent.height = view;
+            rightBottom = 40f + view;
+
+            if (scrollBar == null)
+            {
+                scrollBar = paneContent.AddUIComponent<UIPanel>();
+                scrollBar.atlas = UiAtlas.Game;
+                scrollBar.backgroundSprite = "GenericPanel";
+                scrollBar.color = new Color32(110, 116, 126, 200);
+                scrollBar.isInteractive = false;
+                scrollBar.width = 4f;
+            }
+            bool scrollable = contentHeight > view + 0.5f;
+            scrollBar.isVisible = scrollable;
+            if (scrollable)
+            {
+                float barH = Mathf.Max(24f, view * view / contentHeight);
+                float travel = view - barH;
+                float t = scrollY / Mathf.Max(contentHeight - view, 1f);
+                scrollBar.height = barH;
+                scrollBar.relativePosition = new Vector3(GroupWidth - 5f, t * travel);
+                scrollBar.BringToFront();
+            }
+
             if (root != null && paneContent != null)
                 ApplyOpen();
+        }
+
+        /// <summary>A full-width button used as a toggle (highlighted while on).</summary>
+        private static UIButton AddBarButton(UIComponent parent, string text, string tooltip, float x, float y, float w, float h, Action onClick)
+        {
+            UIButton b = parent.AddUIComponent<UIButton>();
+            b.atlas = UiAtlas.Game;
+            b.size = new Vector2(w, h);
+            b.relativePosition = new Vector3(x, y);
+            b.normalBgSprite = "ButtonMenu";
+            b.hoveredBgSprite = "ButtonMenuHovered";
+            b.pressedBgSprite = "ButtonMenuPressed";
+            b.focusedBgSprite = "ButtonMenu";
+            b.text = text;
+            b.textScale = 0.75f;
+            b.tooltip = tooltip;
+            b.playAudioEvents = true;
+            b.eventClick += (c, p) => onClick();
+            return b;
+        }
+
+        private static void SetBarActive(UIButton b, bool on)
+        {
+            string sprite = on ? "ButtonMenuFocused" : "ButtonMenu";
+            if (b.normalBgSprite != sprite)
+            {
+                b.normalBgSprite = sprite;
+                b.focusedBgSprite = sprite;
+            }
         }
 
         private UIPanel AddGroup(float x, float y, float height)
@@ -418,6 +491,7 @@ namespace FreeFill.UI
                 UILabel l = AddLabel(parent, label, x, y + 4f, label.Length == 1 ? 0.95f : 0.75f);
                 l.textColor = labelColor.HasValue ? labelColor.Value : new Color32(40, 44, 52, 255);
                 x += label.Length == 1 ? 16f : 44f;
+                row.Label = l;
             }
             bool withReset = onReset != null;
             float fieldWidth = 44f;
@@ -596,14 +670,26 @@ namespace FreeFill.UI
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void SetRowEnabled(SliderRow row, bool enabled)
+        /// <summary>Sets whether a row can be used and whether its value differs from the default (greys the slider and the reset button).</summary>
+        private static void SetRowEnabled(SliderRow row, bool enabled, bool changed = true)
         {
-            if (row.Slider.isEnabled == enabled)
-                return;
-            row.Slider.isEnabled = enabled;
-            row.Field.isEnabled = enabled;
+            row.Enabled = enabled;
+            row.Changed = changed;
+            if (row.Slider.isEnabled != enabled)
+            {
+                row.Slider.isEnabled = enabled;
+                row.Field.isEnabled = enabled;
+            }
+            float opacity = enabled ? 1f : 0.4f;
+            if (!Mathf.Approximately(row.Slider.opacity, opacity))
+            {
+                row.Slider.opacity = opacity;
+                row.Field.opacity = opacity;
+                if (row.Label != null)
+                    row.Label.opacity = opacity;
+            }
             if (row.Reset != null)
-                row.Reset.SetEnabled(enabled);
+                row.Reset.SetEnabled(enabled && changed);
         }
 
         // ---------------------------------------------------------------- state -> controls
@@ -672,10 +758,11 @@ namespace FreeFill.UI
                 ShowRow(spaceXRow, Mathf.Clamp(s.Spacing, DecalSpacing.MinDistance, DecalSpacing.MaxDistance), "0.00", "x", 1f);
                 ShowRow(spaceZRow, Mathf.Clamp(s.SpacingZ, DecalSpacing.MinDistance, DecalSpacing.MaxDistance), "0.00", "x", 1f);
                 ShowRow(randomRow, Mathf.Clamp01(s.RandomSpread), "0", "%", 100f);
-                SetRowEnabled(distRow, !s.RandomOn);
-                SetRowEnabled(spaceXRow, !s.RandomOn);
-                SetRowEnabled(spaceZRow, !s.RandomOn);
-                randomToggle.SetActive(s.RandomOn);
+                SetRowEnabled(distRow, !s.RandomOn, differ || !Mathf.Approximately(s.Spacing, 1f));
+                SetRowEnabled(spaceXRow, !s.RandomOn, !Mathf.Approximately(s.Spacing, 1f));
+                SetRowEnabled(spaceZRow, !s.RandomOn, !Mathf.Approximately(s.SpacingZ, 1f));
+                SetRowEnabled(randomRow, true, s.RandomSpread > 0f);
+                SetBarActive(randomBar, s.RandomOn);
 
                 bool customColor = s.Color.HasValue;
                 Color32 c = customColor ? s.Color.Value : decalDefault;
@@ -686,29 +773,14 @@ namespace FreeFill.UI
                 ShowRow(stretchXRow, Mathf.Clamp(s.Tiling.x, 0.25f, 5f), "0", "%", 100f);
                 ShowRow(stretchZRow, Mathf.Clamp(s.Tiling.y, 0.25f, 5f), "0", "%", 100f);
                 ShowRow(scaleRow, Mathf.Clamp(s.Scale, 0.25f, 5f), "0", "%", 100f);
+                for (int ci = 0; ci < 3; ci++)
+                    SetRowEnabled(colorRows[ci], true, customColor);
+                SetRowEnabled(alphaRow, true, s.Alpha != 255);
+                SetRowEnabled(stretchXRow, true, !Mathf.Approximately(s.Tiling.x, 1f));
+                SetRowEnabled(stretchZRow, true, !Mathf.Approximately(s.Tiling.y, 1f));
+                SetRowEnabled(scaleRow, true, !Mathf.Approximately(s.Scale, 1f));
 
-                FlushPending(decorGapRow);
-                FlushPending(decorOffsetRow);
-                FlushPending(decorAngleRow);
-                FlushPending(fadeWidthRow);
-                bool hasDecor = s.DecorKind != DecorKind.None && !string.IsNullOrEmpty(s.DecorName);
-                string decorKey = (int)s.DecorKind + "|" + (s.DecorName ?? string.Empty);
-                if (decorKey != shownDecor)
-                {
-                    shownDecor = decorKey;
-                    decorLabel.text = hasDecor ? DisplayName(s.DecorName) : L.Get("no_decor");
-                    decorThumb.Show(DecorAssets.Find(s.DecorKind, s.DecorName));
-                }
-                decorClear.SetEnabled(hasDecor);
-                ShowRow(decorGapRow, Mathf.Clamp(s.DecorSpacing, 1f, 64f), "0.0", "m", 1f);
-                ShowRow(decorOffsetRow, Mathf.Clamp(s.DecorOffset, -10f, 10f), "0.0", "m", 1f);
-                ShowRow(decorAngleRow, Mathf.Clamp(s.DecorRotation, 0f, 360f), "0", "\u00B0", 1f);
-                ShowRow(fadeWidthRow, Mathf.Clamp(s.FadeWidth, 0.5f, 20f), "0.0", "m", 1f);
-                SetRowEnabled(decorGapRow, hasDecor);
-                SetRowEnabled(decorOffsetRow, hasDecor);
-                SetRowEnabled(decorAngleRow, hasDecor && s.DecorKind != DecorKind.Tree);
-                SetRowEnabled(fadeWidthRow, s.Fade);
-                fadeToggle.SetActive(s.Fade);
+                RefreshDecor(s);
 
                 UpdateAngleLabel();
             }
@@ -729,7 +801,7 @@ namespace FreeFill.UI
             row.Mult = scale;
             if (row.Field.hasFocus || row.HasPending)
                 return;
-            if (!float.IsNaN(row.Last) && Mathf.Approximately(row.Last, value) && row.LastAmb == ambiguous)
+            if (!float.IsNaN(row.Last) && Mathf.Approximately(row.Last, value) && row.LastAmb == ambiguous && ambiguous == (row.Field.text == "~"))
                 return;
             row.Last = value;
             row.LastAmb = ambiguous;
@@ -946,68 +1018,218 @@ namespace FreeFill.UI
 
         // ---------------------------------------------------------------- decoration
 
-        /// <summary>Picks a prop, tree or network to decorate the edge with.</summary>
-        public void PickDecoration(DecorKind kind, string name)
+        private static DecorEntry GetEntry(int index)
         {
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            s.DecorKind = kind;
-            s.DecorName = name;
+            var list = FreeFillUI.CurrentStyle.Decors;
+            return index >= 0 && index < list.Count ? list[index] : null;
+        }
+
+        /// <summary>Picks the prop, tree or network of a decoration entry.</summary>
+        public void PickDecoration(int index, DecorKind kind, string name)
+        {
+            DecorEntry e = GetEntry(index);
+            if (e == null)
+                return;
+            e.Kind = kind;
+            e.Name = name;
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void ClearDecoration()
+        private void AddDecor()
         {
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            s.DecorKind = DecorKind.None;
-            s.DecorName = null;
+            var e = new DecorEntry();
+            e.Zone = decorZone;
+            FreeFillUI.CurrentStyle.Decors.Add(e);
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void OnDecorGap(float value)
+        private static void RemoveDecor(int index)
         {
+            var list = FreeFillUI.CurrentStyle.Decors;
+            if (index < 0 || index >= list.Count)
+                return;
+            list.RemoveAt(index);
+            FreeFillUI.ApplyToSelected();
+        }
+
+        private static void OnDecorGap(int index, float value)
+        {
+            DecorEntry e = GetEntry(index);
             float v = Mathf.Round(Mathf.Clamp(value, 1f, 64f) * 2f) / 2f;
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            if (Mathf.Approximately(v, s.DecorSpacing))
+            if (e == null || Mathf.Approximately(v, e.Spacing))
                 return;
-            s.DecorSpacing = v;
+            e.Spacing = v;
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void OnDecorOffset(float value)
+        // The middle row: the offset from the edge, or the jitter inside the fill.
+        private static void OnDecorMid(int index, float value)
         {
-            float v = Mathf.Round(Mathf.Clamp(value, -10f, 10f) * 10f) / 10f;
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            if (Mathf.Approximately(v, s.DecorOffset))
+            DecorEntry e = GetEntry(index);
+            if (e == null)
                 return;
-            s.DecorOffset = v;
+            if (e.Zone == DecorZone.Edge)
+            {
+                float v = Mathf.Round(Mathf.Clamp(value, -10f, 10f) * 10f) / 10f;
+                if (Mathf.Approximately(v, e.Offset))
+                    return;
+                e.Offset = v;
+            }
+            else
+            {
+                float v = Mathf.Round(Mathf.Clamp01(value) * 20f) / 20f;
+                if (Mathf.Approximately(v, e.Jitter))
+                    return;
+                e.Jitter = v;
+            }
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void OnDecorAngle(float value)
+        private static void OnDecorAngle(int index, float value)
         {
+            DecorEntry e = GetEntry(index);
             float v = Mathf.Round(Mathf.Clamp(value, 0f, 360f) / 5f) * 5f;
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            if (Mathf.Approximately(v, s.DecorRotation))
+            if (e == null || Mathf.Approximately(v, e.Rotation))
                 return;
-            s.DecorRotation = v;
+            e.Rotation = v;
             FreeFillUI.ApplyToSelected();
         }
 
-        private static void ToggleFade()
+        /// <summary>Which entries (indices into the style's list) belong to the shown zone.</summary>
+        private string ZoneKey(DecalStyle s)
         {
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            s.Fade = !s.Fade;
-            FreeFillUI.ApplyToSelected();
+            var sb = new System.Text.StringBuilder();
+            sb.Append((int)decorZone).Append(':');
+            for (int i = 0; i < s.Decors.Count; i++)
+            {
+                if (s.Decors[i].Zone == decorZone)
+                    sb.Append(i).Append(',');
+            }
+            return sb.ToString();
         }
 
-        private static void OnFadeWidth(float value)
+        /// <summary>Builds the controls of the Decorations dropdown for the shown zone.</summary>
+        private void BuildDecorBody(DecalStyle s)
         {
-            float v = Mathf.Round(Mathf.Clamp(value, 0.5f, 20f) * 2f) / 2f;
-            DecalStyle s = FreeFillUI.CurrentStyle;
-            if (Mathf.Approximately(v, s.FadeWidth))
+            var old = new System.Collections.Generic.List<UIComponent>(decorBody.components);
+            for (int i = 0; i < old.Count; i++)
+            {
+                decorBody.RemoveUIComponent(old[i]);
+                UnityEngine.Object.Destroy(old[i].gameObject);
+            }
+            entryUIs.Clear();
+            decorBrowser.Hide();
+
+            Color32 dark = new Color32(40, 44, 52, 255);
+            float half = (GroupWidth - 16f) * 0.5f;
+
+            // Edge | Fill: a dual button with a separator in the middle.
+            zoneEdgeBtn = AddBarButton(decorBody, L.Get("zone_edge"), L.Get("tt_zone_edge"), 8f, 6f, half - 1f, 26f, () => SetZone(DecorZone.Edge));
+            zoneFillBtn = AddBarButton(decorBody, L.Get("zone_fill"), L.Get("tt_zone_fill"), 8f + half + 1f, 6f, half - 1f, 26f, () => SetZone(DecorZone.Fill));
+            UIPanel sep = decorBody.AddUIComponent<UIPanel>();
+            sep.atlas = UiAtlas.Game;
+            sep.backgroundSprite = "GenericPanel";
+            sep.color = new Color32(60, 64, 72, 255);
+            sep.isInteractive = false;
+            sep.size = new Vector2(2f, 26f);
+            sep.relativePosition = new Vector3(8f + half - 1f, 6f);
+
+            float y = 38f;
+            for (int i = 0; i < s.Decors.Count; i++)
+            {
+                if (s.Decors[i].Zone != decorZone)
+                    continue;
+                var ui = new EntryUI();
+                ui.Index = i;
+                int index = i;
+
+                ui.Pick = decorBody.AddUIComponent<UIButton>();
+                ui.Pick.atlas = UiAtlas.Game;
+                ui.Pick.size = new Vector2(IconSize, IconSize);
+                ui.Pick.relativePosition = new Vector3(8f, y + 4f);
+                ui.Pick.normalBgSprite = "OptionBase";
+                ui.Pick.hoveredBgSprite = "OptionBaseHovered";
+                ui.Pick.pressedBgSprite = "OptionBasePressed";
+                ui.Pick.tooltip = L.Get("tt_decor");
+                ui.Pick.eventClick += (c, p) => decorBrowser.Toggle(index, decorZone);
+                ui.Thumb = new ThumbView(ui.Pick, new Vector2(IconSize - 4f, IconSize - 4f), new Vector2(2f, 2f));
+
+                ui.Label = AddLabel(decorBody, string.Empty, 8f + IconSize + 8f, y + 15f, 0.8f);
+                ui.Label.autoSize = false;
+                ui.Label.size = new Vector2(GroupWidth - IconSize - 2f * 8f - 8f - 30f, 20f);
+                ui.Label.textColor = dark;
+
+                ui.Remove = new IconButton(decorBody, "delete", L.Get("tt_decor_clear"), 22f, () => RemoveDecor(index));
+                ui.Remove.Button.relativePosition = new Vector3(GroupWidth - 8f - 22f, y + 11f);
+
+                ui.Gap = AddRow(decorBody, y + 44f, L.Get("lbl_decor_gap"), dark, 1f, 64f, 0.5f, 1f,
+                    v => OnDecorGap(index, v), ParseNumber, () => OnDecorGap(index, 8f), true);
+                if (decorZone == DecorZone.Edge)
+                    ui.Mid = AddRow(decorBody, y + 44f + RowHeight, L.Get("lbl_decor_offset"), dark, -10f, 10f, 0.1f, 0.5f,
+                        v => OnDecorMid(index, v), ParseNumber, () => OnDecorMid(index, 0f), true);
+                else
+                    ui.Mid = AddRow(decorBody, y + 44f + RowHeight, L.Get("lbl_decor_jitter"), dark, 0f, 1f, 0.05f, 0.05f,
+                        v => OnDecorMid(index, v), ParsePercent, () => OnDecorMid(index, 0.5f), true);
+                ui.Angle = AddRow(decorBody, y + 44f + 2f * RowHeight, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
+                    v => OnDecorAngle(index, v), ParseNumber, () => OnDecorAngle(index, 0f), true);
+                entryUIs.Add(ui);
+                y += 44f + 3f * RowHeight + 10f;
+            }
+
+            AddBarButton(decorBody, L.Get("btn_add_decor"), L.Get("btn_add_decor"), 8f, y, GroupWidth - 16f, 26f, AddDecor);
+            decorBody.height = y + 26f + 10f;
+            decorLayoutKey = ZoneKey(s);
+            LayoutSections();
+        }
+
+        private void SetZone(DecorZone zone)
+        {
+            if (decorZone == zone)
                 return;
-            s.FadeWidth = v;
-            FreeFillUI.ApplyToSelected();
+            decorZone = zone;
+            decorLayoutKey = null;
+            decorBrowser.Hide();
+        }
+
+        /// <summary>Brings the Decorations dropdown in line with the style (rebuilding it when entries or the zone changed).</summary>
+        private void RefreshDecor(DecalStyle s)
+        {
+            if (decorLayoutKey != ZoneKey(s))
+                BuildDecorBody(s);
+
+            SetBarActive(zoneEdgeBtn, decorZone == DecorZone.Edge);
+            SetBarActive(zoneFillBtn, decorZone == DecorZone.Fill);
+
+            for (int i = 0; i < entryUIs.Count; i++)
+            {
+                EntryUI ui = entryUIs[i];
+                DecorEntry e = GetEntry(ui.Index);
+                if (e == null)
+                    continue;
+                FlushPending(ui.Gap);
+                FlushPending(ui.Mid);
+                FlushPending(ui.Angle);
+
+                string key = (int)e.Kind + "|" + (e.Name ?? string.Empty);
+                if (key != ui.Shown)
+                {
+                    ui.Shown = key;
+                    ui.Label.text = e.HasAsset ? DisplayName(e.Name) : L.Get("no_decor");
+                    ui.Thumb.Show(DecorAssets.Find(e.Kind, e.Name));
+                }
+
+                bool has = e.HasAsset;
+                ShowRow(ui.Gap, Mathf.Clamp(e.Spacing, 1f, 64f), "0.0", "m", 1f);
+                if (e.Zone == DecorZone.Edge)
+                    ShowRow(ui.Mid, Mathf.Clamp(e.Offset, -10f, 10f), "0.0", "m", 1f);
+                else
+                    ShowRow(ui.Mid, Mathf.Clamp01(e.Jitter), "0", "%", 100f);
+                ShowRow(ui.Angle, Mathf.Clamp(e.Rotation, 0f, 360f), "0", "\u00B0", 1f);
+
+                SetRowEnabled(ui.Gap, has, !Mathf.Approximately(e.Spacing, 8f));
+                SetRowEnabled(ui.Mid, has, e.Zone == DecorZone.Edge ? !Mathf.Approximately(e.Offset, 0f) : !Mathf.Approximately(e.Jitter, 0.5f));
+                SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree && e.Kind != DecorKind.Network, !Mathf.Approximately(e.Rotation, 0f));
+            }
         }
 
         // ---------------------------------------------------------------- text parsing

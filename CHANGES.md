@@ -1,3 +1,12 @@
+## Round 24 (0.22.0)
+- Removed the fade and all its code. The Spacing dropdown is now called Distance.
+- Decorations: any number of entries, in two zones (Edge | Fill, dual button). Fill entries are spread on a jittered grid inside the fill. New entries and entries without an asset have greyed-out sliders.
+- Right pane scrolls (mouse wheel, scroll bar); dropdown headers are taller with a centred arrow; the random toggle is a full-width button; the pane strip highlights on hover; sliders grey out; reset buttons are only active when the value differs from the default; tooltips unified.
+- Style changes made while a fill is selected only change that fill; the root menu (nothing selected) keeps the style for new fills (`FreeFillUI.DefaultStyle`).
+- Snapping: guidelines only capture the cursor very close to them; no snap points where a road just continues into the next segment; snapping errors can no longer stop the tool (logged once as "snapping failed").
+- Bend dots follow the on-screen length of their edge. Random spacing uses 10x10 copies, a faster lattice fade and mirroring in both directions. Distance slider shows ~ reliably.
+- Decoration render errors no longer take the decal down.
+
 ## Round 23 (0.21.0)
 - Smart detection follows the edge the fill was drawn from: starting on the ruin edge uses the ruin edge, on the pavement edge the pavement, on the road surface edge the road (new road-surface snap line inside the pavement). A shape that starts elsewhere takes the first road edge it snaps to. Obstacle cutting and corner fitting both use it; saved per fill.
 - Decorations are no longer game objects: like IMT fillers, the placements are computed and the props/trees/networks are rendered every frame (nothing is created in the city, nothing to clean up, no ids in the savegame).

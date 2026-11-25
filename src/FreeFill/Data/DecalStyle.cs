@@ -68,26 +68,8 @@ namespace FreeFill.Data
         // Which road edge smart detection uses (set by what the fill was drawn from).
         public RoadEdge EdgeLevel = RoadEdge.Pavement;
 
-        // Border decoration: a prop, tree or network placed along the edge of the fill.
-        public DecorKind DecorKind = DecorKind.None;
-
-        // Asset name of the decoration.
-        public string DecorName;
-
-        // Distance between decorations along the edge (metres).
-        public float DecorSpacing = 8f;
-
-        // Offset from the edge (metres): positive moves outwards, negative inwards.
-        public float DecorOffset;
-
-        // Rotation of props relative to the edge direction (degrees).
-        public float DecorRotation;
-
-        // Fade: the decal dithers out into the ground beyond the edge of the fill.
-        public bool Fade;
-
-        // Width of the fade band (metres).
-        public float FadeWidth = 4f;
+        // Decorations along the edge and inside of the fill (any number).
+        public readonly System.Collections.Generic.List<DecorEntry> Decors = new System.Collections.Generic.List<DecorEntry>();
 
         public DecalStyle()
         {
@@ -115,13 +97,9 @@ namespace FreeFill.Data
             SmartDetection = o.SmartDetection;
             Override = o.Override;
             EdgeLevel = o.EdgeLevel;
-            DecorKind = o.DecorKind;
-            DecorName = o.DecorName;
-            DecorSpacing = o.DecorSpacing;
-            DecorOffset = o.DecorOffset;
-            DecorRotation = o.DecorRotation;
-            Fade = o.Fade;
-            FadeWidth = o.FadeWidth;
+            Decors.Clear();
+            for (int i = 0; i < o.Decors.Count; i++)
+                Decors.Add(o.Decors[i].Clone());
         }
 
         /// <summary>Independent copy of this style.</summary>

@@ -22,6 +22,8 @@ namespace FreeFill.UI
         private readonly DecorKind[] kinds = { DecorKind.Prop, DecorKind.Tree, DecorKind.Network };
 
         private DecorKind kind = DecorKind.Prop;
+        private int targetIndex = -1;
+        private DecorZone zone;
         private List<DecorAssets.Entry> entries;
 
         public DecorBrowser(FreeFillPanel owner)
@@ -52,16 +54,21 @@ namespace FreeFill.UI
             list = UiFactory.AddScrollList(popup, 8f, 112f, PopupWidth - 16f, PopupHeight - 120f);
         }
 
-        public void Toggle()
+        public void Toggle(int index, DecorZone decorZone)
         {
-            if (popup.isVisible)
+            if (popup.isVisible && targetIndex == index)
             {
                 Hide();
                 return;
             }
-            DecorKind current = FreeFillUI.CurrentStyle.DecorKind;
-            if (current != DecorKind.None)
-                kind = current;
+            targetIndex = index;
+            zone = decorZone;
+            DecorEntry entry = index >= 0 && index < FreeFillUI.CurrentStyle.Decors.Count ? FreeFillUI.CurrentStyle.Decors[index] : null;
+            if (entry != null && entry.Kind != DecorKind.None && !(zone == DecorZone.Fill && entry.Kind == DecorKind.Network))
+                kind = entry.Kind;
+            else if (zone == DecorZone.Fill && kind == DecorKind.Network)
+                kind = DecorKind.Prop;
+            tabs[2].isVisible = zone == DecorZone.Edge;
             search.text = string.Empty;
             owner.PlacePopup(popup);
             popup.isVisible = true;
@@ -102,7 +109,8 @@ namespace FreeFill.UI
             if (entries == null)
                 Load();
             string filter = (search.text ?? string.Empty).Trim();
-            string current = FreeFillUI.CurrentStyle.DecorKind == kind ? FreeFillUI.CurrentStyle.DecorName : null;
+            DecorEntry target = targetIndex >= 0 && targetIndex < FreeFillUI.CurrentStyle.Decors.Count ? FreeFillUI.CurrentStyle.Decors[targetIndex] : null;
+            string current = target != null && target.Kind == kind ? target.Name : null;
             float rowWidth = list.width - 2f;
 
             int shown = 0;
@@ -138,7 +146,7 @@ namespace FreeFill.UI
                 DecorKind pickedKind = kind;
                 row.eventClick += (c, p) =>
                 {
-                    owner.PickDecoration(pickedKind, picked);
+                    owner.PickDecoration(targetIndex, pickedKind, picked);
                     Hide();
                 };
             }

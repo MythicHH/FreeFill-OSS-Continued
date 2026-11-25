@@ -83,6 +83,10 @@ namespace FreeFill.Tool
 
         // Which road edge this chain follows.
         public RoadEdge Level;
+
+        // The chain ends where the road simply continues into the next segment: no snap point there.
+        public bool SkipStart;
+        public bool SkipEnd;
     }
 
     /// <summary>
@@ -235,6 +239,9 @@ namespace FreeFill.Tool
         private static float roadCapture = 1f;
         private static int nextGroup;
 
+        // Guidelines (extensions of edges) only capture the cursor this close, as a fraction of the pick radius.
+        private const float GuideCapture = 0.45f;
+
         /// <summary>Starts a query: forgets all targets.</summary>
         private static void BeginQuery(Vector3 candidate, float radius)
         {
@@ -273,7 +280,7 @@ namespace FreeFill.Tool
 
             // A guide the cursor was snapped to stays captured while the cursor remains near it.
             bool sticky = weak && !line && stickyOn && Sq2D(a, stickyA) < 0.01f && Sq2D(b, stickyB) < 0.01f;
-            float useReach = sticky ? reach * 1.8f : reach;
+            float useReach = sticky ? reach * 1.4f : reach;
             if (d2 > useReach * useReach)
                 return;
             Seg s = new Seg();
@@ -292,7 +299,7 @@ namespace FreeFill.Tool
 
         private static void AddSeg(Vector3 a, Vector3 b, SnapKind kind, int group, bool weak = false)
         {
-            AddSeg(a, b, kind, group, weak, false, false, kind == SnapKind.Road ? candR * roadCapture : candR);
+            AddSeg(a, b, kind, group, weak, false, false, weak ? candR * GuideCapture : (kind == SnapKind.Road ? candR * roadCapture : candR));
         }
 
         // ------------------------------------------------------------------ snapping
@@ -304,6 +311,28 @@ namespace FreeFill.Tool
         /// the previous edge (for the soft parallel and perpendicular guides).
         /// </summary>
         public static SnapResult Snap(Vector3 candidate, List<Vector3> draft, FillRegion ignoreRegion, int ignoreVertex,
+            List<Vector3> angleRefs, Vector2? softDir)
+        {
+            try
+            {
+                return SnapInternal(candidate, draft, ignoreRegion, ignoreVertex, angleRefs, softDir);
+            }
+            catch (System.Exception e)
+            {
+                // A failure while snapping must never stop the tool from handling clicks and keys.
+                if (!snapErrorLogged)
+                {
+                    snapErrorLogged = true;
+                    Log.Warning("snapping failed: " + e);
+                }
+                Last = new SnapResult { Position = candidate, Kind = SnapKind.None };
+                return Last;
+            }
+        }
+
+        private static bool snapErrorLogged;
+
+        private static SnapResult SnapInternal(Vector3 candidate, List<Vector3> draft, FillRegion ignoreRegion, int ignoreVertex,
             List<Vector3> angleRefs, Vector2? softDir)
         {
             var res = new SnapResult { Position = candidate, Kind = SnapKind.None };
@@ -959,15 +988,17 @@ namespace FreeFill.Tool
                     }
                     if (cp.Length >= 2)
                     {
-                        AddPoint(cp[0], SnapKind.Road);
-                        AddPoint(cp[cp.Length - 1], SnapKind.Road);
+                        if (!chain.SkipStart)
+                            AddPoint(cp[0], SnapKind.Road);
+                        if (!chain.SkipEnd)
+                            AddPoint(cp[cp.Length - 1], SnapKind.Road);
                     }
-                    if (SnapGuides && chain.ExtendStart && cp.Length >= 2)
+                    if (SnapGuides && chain.ExtendStart && !chain.SkipStart && cp.Length >= 2)
                     {
                         Vector3 ds = Dir3(cp[1], cp[0]);
                         AddSeg(cp[0], cp[0] + ds * ExtensionLength, SnapKind.Road, group, true);
                     }
-                    if (SnapGuides && chain.ExtendEnd && cp.Length >= 2)
+                    if (SnapGuides && chain.ExtendEnd && !chain.SkipEnd && cp.Length >= 2)
                     {
                         Vector3 de = Dir3(cp[cp.Length - 2], cp[cp.Length - 1]);
                         AddSeg(cp[cp.Length - 1], cp[cp.Length - 1] + de * ExtensionLength, SnapKind.Road, group, true);
@@ -1092,14 +1123,20 @@ namespace FreeFill.Tool
                 float margin = r + 2f;
                 if (!BezierNear(side1, center, margin) && !BezierNear(side2, center, margin))
                     continue;
-                AddSideChains(side1, side2, segs[i].Info != null ? segs[i].Info.m_pavementWidth : 0f, tm, output);
+                AddSideChains(side1, side2, segs[i].Info != null ? segs[i].Info.m_pavementWidth : 0f, IsContinuation(nodes, segs[i].m_startNode), IsContinuation(nodes, segs[i].m_endNode), tm, output);
             }
 
             AddNodeChains(nodes, segs, center, r, tm, output);
         }
 
         /// <summary>Samples both edges of a segment together so they can be moved inward by the same amount.</summary>
-        private static void AddSideChains(Bezier3 side1, Bezier3 side2, float pavement, TerrainManager tm, List<RoadChain> output)
+        /// <summary>True when a node only joins two segments (the road continues through it).</summary>
+        private static bool IsContinuation(NetNode[] nodes, ushort node)
+        {
+            return node != 0 && nodes[node].CountSegments() == 2;
+        }
+
+        private static void AddSideChains(Bezier3 side1, Bezier3 side2, float pavement, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
         {
             float len = Mathf.Sqrt(Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
@@ -1136,26 +1173,26 @@ namespace FreeFill.Tool
                 r2[k] = new Vector3(p2.x + ux * outer, p2.y, p2.z + uz * outer);
                 ok[k] = RoadSampleOnGround(p1, tm) && RoadSampleOnGround(p2, tm);
             }
-            EmitRuns(c1, ok, steps, true, output);
-            EmitRuns(c2, ok, steps, true, output);
+            EmitRuns(c1, ok, steps, true, output, RoadEdge.Pavement, openStart, openEnd);
+            EmitRuns(c2, ok, steps, true, output, RoadEdge.Pavement, openStart, openEnd);
 
             // The edge of the road surface inside the pavement.
             if (roadEdge)
             {
-                EmitRuns(a1, ok, steps, true, output, RoadEdge.Road);
-                EmitRuns(a2, ok, steps, true, output, RoadEdge.Road);
+                EmitRuns(a1, ok, steps, true, output, RoadEdge.Road, openStart, openEnd);
+                EmitRuns(a2, ok, steps, true, output, RoadEdge.Road, openStart, openEnd);
             }
 
             // The outer edge of the ruined ground strip along both sides.
             if (ruin)
             {
-                EmitRuns(r1, ok, steps, true, output, RoadEdge.Ruin);
-                EmitRuns(r2, ok, steps, true, output, RoadEdge.Ruin);
+                EmitRuns(r1, ok, steps, true, output, RoadEdge.Ruin, openStart, openEnd);
+                EmitRuns(r2, ok, steps, true, output, RoadEdge.Ruin, openStart, openEnd);
             }
         }
 
         /// <summary>Turns runs of valid samples into chains.</summary>
-        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output, RoadEdge level = RoadEdge.Pavement)
+        private static void EmitRuns(Vector3[] c, bool[] ok, int steps, bool extendEnds, List<RoadChain> output, RoadEdge level = RoadEdge.Pavement, bool openStart = false, bool openEnd = false)
         {
             int start = -1;
             for (int k = 0; k <= steps + 1; k++)
@@ -1178,6 +1215,8 @@ namespace FreeFill.Tool
                         chain.ExtendEnd = extendEnds && end == steps;
                         chain.Curved = ChainDeviation(pts) > 0.25f;
                         chain.Level = level;
+                        chain.SkipStart = extendEnds && start == 0 && openStart;
+                        chain.SkipEnd = extendEnds && end == steps && openEnd;
                         output.Add(chain);
                     }
                     start = -1;

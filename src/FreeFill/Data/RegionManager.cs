@@ -17,7 +17,6 @@ namespace FreeFill.Data
             for (int i = 0; i < Regions.Count; i++)
                 Regions[i].ReleaseRender();
             Regions.Clear();
-            EdgeFade.Reset();
             Obstacles.Invalidate();
             decalCacheDirty = true;
         }
@@ -315,7 +314,6 @@ namespace FreeFill.Data
                     }
 
                     region.CachedData.Render();
-                    EdgeFade.Draw(region);
                     Decorations.Render(cameraInfo, region);
                     rendered++;
                 }

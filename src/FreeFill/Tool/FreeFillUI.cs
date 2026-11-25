@@ -14,6 +14,10 @@ namespace FreeFill.Tool
         // Style that new fills get; while a fill is selected it mirrors that fill's style.
         public static readonly DecalStyle CurrentStyle = new DecalStyle();
 
+        // The style of the root menu (nothing selected): what the panel shows when no fill is selected
+        // and what new fills get. Changes made while a fill is selected only change that fill.
+        public static readonly DecalStyle DefaultStyle = new DecalStyle();
+
         // Rectangles predict their orientation from nearby objects while smart detection is on.
         public static bool RectAlign
         {
@@ -28,9 +32,17 @@ namespace FreeFill.Tool
             get { return selected; }
             set
             {
+                FillRegion old = selected;
+                if (old == null && value != null)
+                {
+                    // Leaving the root menu: remember its style (it may have been changed without a fill).
+                    DefaultStyle.CopyFrom(CurrentStyle);
+                }
                 selected = value;
                 if (value != null && value.Style != null)
                     CurrentStyle.CopyFrom(value.Style);
+                else if (old != null && value == null)
+                    CurrentStyle.CopyFrom(DefaultStyle);
             }
         }
 
@@ -54,7 +66,7 @@ namespace FreeFill.Tool
         public static void ValidateSelection()
         {
             if (selected != null && !RegionManager.Regions.Contains(selected))
-                selected = null;
+                Selected = null;
         }
 
         /// <summary>
@@ -68,6 +80,11 @@ namespace FreeFill.Tool
                 UndoStack.MergeStyleChange(Selected, CurrentStyle.Clone());
                 Selected.Style = CurrentStyle.Clone();
                 Selected.Dirty = true;
+            }
+            else
+            {
+                // Root menu: the change is remembered for new fills.
+                DefaultStyle.CopyFrom(CurrentStyle);
             }
         }
 

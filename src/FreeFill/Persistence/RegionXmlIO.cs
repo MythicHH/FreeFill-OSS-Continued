@@ -134,13 +134,19 @@ namespace FreeFill.Persistence
             styleEl.SetAttribute("smart", s.SmartDetection ? "1" : "0");
             styleEl.SetAttribute("override", s.Override ? "1" : "0");
             styleEl.SetAttribute("edge", ((int)s.EdgeLevel).ToString(CultureInfo.InvariantCulture));
-            styleEl.SetAttribute("decorKind", ((int)s.DecorKind).ToString(CultureInfo.InvariantCulture));
-            styleEl.SetAttribute("decorName", s.DecorName ?? string.Empty);
-            styleEl.SetAttribute("decorSpacing", Float(s.DecorSpacing));
-            styleEl.SetAttribute("decorOffset", Float(s.DecorOffset));
-            styleEl.SetAttribute("decorRotation", Float(s.DecorRotation));
-            styleEl.SetAttribute("fade", s.Fade ? "1" : "0");
-            styleEl.SetAttribute("fadeWidth", Float(s.FadeWidth));
+            for (int di = 0; di < s.Decors.Count; di++)
+            {
+                DecorEntry d = s.Decors[di];
+                var de = styleEl.OwnerDocument.CreateElement("Decor");
+                de.SetAttribute("zone", ((int)d.Zone).ToString(CultureInfo.InvariantCulture));
+                de.SetAttribute("kind", ((int)d.Kind).ToString(CultureInfo.InvariantCulture));
+                de.SetAttribute("name", d.Name ?? string.Empty);
+                de.SetAttribute("spacing", Float(d.Spacing));
+                de.SetAttribute("offset", Float(d.Offset));
+                de.SetAttribute("jitter", Float(d.Jitter));
+                de.SetAttribute("rotation", Float(d.Rotation));
+                styleEl.AppendChild(de);
+            }
 
             if (s.Color.HasValue)
             {
@@ -178,14 +184,23 @@ namespace FreeFill.Persistence
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
             int edge = ParseInt(styleEl.GetAttribute("edge"), 0);
             s.EdgeLevel = edge >= 1 && edge <= 2 ? (RoadEdge)edge : RoadEdge.Pavement;
-            int dk = ParseInt(styleEl.GetAttribute("decorKind"), 0);
-            s.DecorKind = dk >= 1 && dk <= 3 ? (DecorKind)dk : DecorKind.None;
-            s.DecorName = styleEl.GetAttribute("decorName");
-            s.DecorSpacing = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("decorSpacing"), 8f), 1f, 100f);
-            s.DecorOffset = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("decorOffset"), 0f), -20f, 20f);
-            s.DecorRotation = ParseFloat(styleEl.GetAttribute("decorRotation"), 0f);
-            s.Fade = ParseInt(styleEl.GetAttribute("fade"), 0) != 0;
-            s.FadeWidth = Mathf.Clamp(ParseFloat(styleEl.GetAttribute("fadeWidth"), 4f), 0.5f, 30f);
+            s.Decors.Clear();
+            foreach (System.Xml.XmlNode node in styleEl.ChildNodes)
+            {
+                System.Xml.XmlElement de = node as System.Xml.XmlElement;
+                if (de == null || de.Name != "Decor")
+                    continue;
+                var d = new DecorEntry();
+                d.Zone = ParseInt(de.GetAttribute("zone"), 0) == 1 ? DecorZone.Fill : DecorZone.Edge;
+                int dk = ParseInt(de.GetAttribute("kind"), 0);
+                d.Kind = dk >= 1 && dk <= 3 ? (DecorKind)dk : DecorKind.None;
+                d.Name = de.GetAttribute("name");
+                d.Spacing = Mathf.Clamp(ParseFloat(de.GetAttribute("spacing"), 8f), 1f, 64f);
+                d.Offset = Mathf.Clamp(ParseFloat(de.GetAttribute("offset"), 0f), -10f, 10f);
+                d.Jitter = Mathf.Clamp01(ParseFloat(de.GetAttribute("jitter"), 0.5f));
+                d.Rotation = ParseFloat(de.GetAttribute("rotation"), 0f);
+                s.Decors.Add(d);
+            }
 
             string cr = styleEl.GetAttribute("colorR");
             if (!string.IsNullOrEmpty(cr))

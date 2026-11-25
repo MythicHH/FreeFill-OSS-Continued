@@ -6,17 +6,19 @@ using UnityEngine;
 namespace FreeFill.Data
 {
     /// <summary>
-    /// Border decorations: props, trees or networks along the edge of a fill. Like the Intersection
-    /// Marking Tool does for its fillers they are not game objects: the placements are computed
-    /// (again when the shape or the settings change) and the assets are rendered every frame.
+    /// Decorations of a fill: props, trees or networks along its edge and spread over its inside.
+    /// Like the Intersection Marking Tool does for its fillers they are not game objects: the
+    /// placements are computed (again when the shape or the settings change) and the assets are
+    /// rendered every frame.
     /// </summary>
     public static class Decorations
     {
-        // Upper limits per fill so a long edge with a tiny distance cannot flood the screen.
+        // Upper limits per decoration so a long edge or a large area with a tiny distance cannot flood the screen.
         private const int MaxObjects = 800;
         private const int MaxNetworkNodes = 300;
 
         private static bool limitLogged;
+        private static bool renderErrorLogged;
 
         private struct Placement
         {
@@ -24,10 +26,9 @@ namespace FreeFill.Data
             public float Angle;
         }
 
-        /// <summary>The computed placements of one fill with the assets they render.</summary>
+        /// <summary>The computed placements of one decoration with the asset they render.</summary>
         public sealed class Placed
         {
-            public int Sig;
             public DecorKind Kind;
             public PropInfo Prop;
             public TreeInfo Tree;
@@ -41,33 +42,55 @@ namespace FreeFill.Data
         /// <summary>Renders the decorations of a fill, recomputing the placements when the fill changed.</summary>
         public static void Render(RenderManager.CameraInfo cameraInfo, FillRegion r)
         {
-            DecalStyle s = r.Style;
-            if (s.DecorKind == DecorKind.None || string.IsNullOrEmpty(s.DecorName) || !r.IsValid)
+            List<DecorEntry> entries = r.Style.Decors;
+            bool any = false;
+            for (int i = 0; i < entries.Count; i++)
+                any |= entries[i].HasAsset;
+            if (!any || !r.IsValid)
             {
                 r.DecorPlaced = null;
                 return;
             }
 
             int sig = Signature(r);
-            if ((r.DecorPlaced == null || r.DecorPlaced.Sig != sig) && Time.unscaledTime - r.DecorBuiltAt > 0.15f)
+            if ((r.DecorPlaced == null || r.DecorSig != sig) && Time.unscaledTime - r.DecorBuiltAt > 0.15f)
             {
                 r.DecorBuiltAt = Time.unscaledTime;
+                r.DecorSig = sig;
                 try
                 {
-                    r.DecorPlaced = Build(r, sig);
+                    r.DecorPlaced = Build(r);
                 }
                 catch (System.Exception e)
                 {
                     Log.Exception(e);
-                    r.DecorPlaced = new Placed();
-                    r.DecorPlaced.Sig = sig;
+                    r.DecorPlaced = new Placed[0];
                 }
             }
 
-            Placed d = r.DecorPlaced;
-            if (d == null)
+            Placed[] all = r.DecorPlaced;
+            if (all == null)
                 return;
+            for (int k = 0; k < all.Length; k++)
+            {
+                try
+                {
+                    RenderOne(cameraInfo, all[k]);
+                }
+                catch (System.Exception e)
+                {
+                    // Decorations must never take the decal itself down with them.
+                    if (!renderErrorLogged)
+                    {
+                        renderErrorLogged = true;
+                        Log.Warning("rendering a decoration failed: " + e);
+                    }
+                }
+            }
+        }
 
+        private static void RenderOne(RenderManager.CameraInfo cameraInfo, Placed d)
+        {
             if (d.Kind == DecorKind.Prop && d.Prop != null)
             {
                 for (int i = 0; i < d.Pos.Length; i++)
@@ -142,35 +165,63 @@ namespace FreeFill.Data
             }
         }
 
-        private static Placed Build(FillRegion r, int sig)
+        private static Placed[] Build(FillRegion r)
         {
             DecalStyle s = r.Style;
-            var d = new Placed();
-            d.Sig = sig;
-            d.Kind = s.DecorKind;
-            if (d.Kind == DecorKind.Prop)
-                d.Prop = PrefabCollection<PropInfo>.FindLoaded(s.DecorName);
-            else if (d.Kind == DecorKind.Tree)
-                d.Tree = PrefabCollection<TreeInfo>.FindLoaded(s.DecorName);
-            else if (d.Kind == DecorKind.Network)
-                d.Net = PrefabCollection<NetInfo>.FindLoaded(s.DecorName);
-            if (d.Prop == null && d.Tree == null && d.Net == null)
-                return d;
+            Vector3[] outline = r.GetOutline();
+            var result = new List<Placed>();
+            if (outline.Length < 3)
+                return result.ToArray();
 
-            List<Placement> places = ComputePlacements(r, s);
-            d.Pos = new Vector3[places.Count];
-            d.Angle = new float[places.Count];
-            for (int i = 0; i < places.Count; i++)
+            // Obstacles (roads, buildings) keep props and trees away when smart detection is on.
+            List<Vector3[]> obstacles = null;
+            if (s.SmartDetection && !s.Override)
             {
-                d.Pos[i] = places[i].Pos;
-                d.Angle[i] = places[i].Angle;
+                obstacles = new List<Vector3[]>();
+                Vector3 min = outline[0];
+                Vector3 max = outline[0];
+                for (int i = 1; i < outline.Length; i++)
+                {
+                    min = Vector3.Min(min, outline[i]);
+                    max = Vector3.Max(max, outline[i]);
+                }
+                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(30f, 0f, 30f)), obstacles, s.EdgeLevel);
             }
-            return d;
+
+            for (int e = 0; e < s.Decors.Count; e++)
+            {
+                DecorEntry entry = s.Decors[e];
+                if (!entry.HasAsset)
+                    continue;
+                var d = new Placed();
+                d.Kind = entry.Kind;
+                if (d.Kind == DecorKind.Prop)
+                    d.Prop = PrefabCollection<PropInfo>.FindLoaded(entry.Name);
+                else if (d.Kind == DecorKind.Tree)
+                    d.Tree = PrefabCollection<TreeInfo>.FindLoaded(entry.Name);
+                else
+                    d.Net = PrefabCollection<NetInfo>.FindLoaded(entry.Name);
+                if (d.Prop == null && d.Tree == null && d.Net == null)
+                    continue;
+
+                List<Placement> places = entry.Zone == DecorZone.Edge
+                    ? PlaceOnEdge(outline, entry, obstacles)
+                    : PlaceInside(outline, entry, obstacles);
+                d.Pos = new Vector3[places.Count];
+                d.Angle = new float[places.Count];
+                for (int i = 0; i < places.Count; i++)
+                {
+                    d.Pos[i] = places[i].Pos;
+                    d.Angle[i] = places[i].Angle;
+                }
+                result.Add(d);
+            }
+            return result.ToArray();
         }
 
         // ---------------------------------------------------------------- signature
 
-        /// <summary>Hash of the shape and of the decoration settings of a fill.</summary>
+        /// <summary>Hash of the shape of a fill and of its decoration settings.</summary>
         private static int Signature(FillRegion r)
         {
             unchecked
@@ -188,17 +239,22 @@ namespace FreeFill.Data
                     }
                 }
                 DecalStyle s = r.Style;
-                h = h * 31 + (int)s.DecorKind;
-                h = h * 31 + HashString(s.DecorName);
-                h = h * 31 + Mathf.RoundToInt(s.DecorSpacing * 10f);
-                h = h * 31 + Mathf.RoundToInt(s.DecorOffset * 10f);
-                h = h * 31 + Mathf.RoundToInt(s.DecorRotation * 10f);
                 h = h * 31 + (s.SmartDetection && !s.Override ? 1 + (int)s.EdgeLevel : 0);
-                return h == 0 ? 1 : h;
+                for (int i = 0; i < s.Decors.Count; i++)
+                {
+                    DecorEntry d = s.Decors[i];
+                    h = h * 31 + (int)d.Zone;
+                    h = h * 31 + (int)d.Kind;
+                    h = h * 31 + HashString(d.Name);
+                    h = h * 31 + Mathf.RoundToInt(d.Spacing * 10f);
+                    h = h * 31 + Mathf.RoundToInt(d.Offset * 10f);
+                    h = h * 31 + Mathf.RoundToInt(d.Jitter * 100f);
+                    h = h * 31 + Mathf.RoundToInt(d.Rotation * 10f);
+                }
+                return h;
             }
         }
 
-        /// <summary>Stable string hash (the built-in one may differ between runs).</summary>
         private static int HashString(string s)
         {
             unchecked
@@ -215,14 +271,11 @@ namespace FreeFill.Data
 
         // ---------------------------------------------------------------- placement
 
-        /// <summary>Positions (and prop angles) along the edge of the fill.</summary>
-        private static List<Placement> ComputePlacements(FillRegion r, DecalStyle s)
+        /// <summary>Positions along the edge (angle follows the edge plus the rotation).</summary>
+        private static List<Placement> PlaceOnEdge(Vector3[] outline, DecorEntry entry, List<Vector3[]> obstacles)
         {
             var result = new List<Placement>();
-            Vector3[] outline = r.GetOutline();
             int n = outline.Length;
-            if (n < 3)
-                return result;
 
             float area = 0f;
             for (int i = 0; i < n; i++)
@@ -233,24 +286,10 @@ namespace FreeFill.Data
             }
             float side = area > 0f ? 1f : -1f;
 
-            float spacing = Mathf.Max(s.DecorSpacing, s.DecorKind == DecorKind.Network ? 6f : 1f);
-            int cap = s.DecorKind == DecorKind.Network ? MaxNetworkNodes : MaxObjects;
-            float rot = s.DecorRotation * Mathf.Deg2Rad;
-
-            // Obstacles (roads, buildings) keep props and trees away when smart detection is on.
-            List<Vector3[]> obstacles = null;
-            if (s.SmartDetection && !s.Override && s.DecorKind != DecorKind.Network)
-            {
-                obstacles = new List<Vector3[]>();
-                Vector3 min = outline[0];
-                Vector3 max = outline[0];
-                for (int i = 1; i < n; i++)
-                {
-                    min = Vector3.Min(min, outline[i]);
-                    max = Vector3.Max(max, outline[i]);
-                }
-                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(2f * Mathf.Abs(s.DecorOffset) + 6f, 0f, 2f * Mathf.Abs(s.DecorOffset) + 6f)), obstacles, s.EdgeLevel);
-            }
+            bool network = entry.Kind == DecorKind.Network;
+            float spacing = Mathf.Max(entry.Spacing, network ? 6f : 1f);
+            int cap = network ? MaxNetworkNodes : MaxObjects;
+            float rot = entry.Rotation * Mathf.Deg2Rad;
 
             TerrainManager tm = Singleton<TerrainManager>.instance;
             bool ownedOnly = ModSettings.RespectOwnedTiles.value && Singleton<GameAreaManager>.exists;
@@ -272,15 +311,12 @@ namespace FreeFill.Data
 
                 while (next <= len && result.Count < cap)
                 {
-                    float px = a.x + ux * next + nx * s.DecorOffset;
-                    float pz = a.z + uz * next + nz * s.DecorOffset;
+                    float px = a.x + ux * next + nx * entry.Offset;
+                    float pz = a.z + uz * next + nz * entry.Offset;
                     var pos = new Vector3(px, 0f, pz);
                     pos.y = tm.SampleDetailHeight(pos);
                     next += spacing;
-
-                    if (obstacles != null && InsideAny(obstacles, px, pz))
-                        continue;
-                    if (ownedOnly && Singleton<GameAreaManager>.instance.PointOutOfArea(pos))
+                    if (!network && !Allowed(pos, obstacles, ownedOnly))
                         continue;
                     var p = new Placement();
                     p.Pos = pos;
@@ -289,18 +325,87 @@ namespace FreeFill.Data
                 }
                 next -= len;
             }
+            LogLimit(result.Count >= cap, cap);
+            return result;
+        }
 
-            if (result.Count >= cap && !limitLogged)
+        /// <summary>Positions on a jittered grid inside the fill (networks are not placed inside).</summary>
+        private static List<Placement> PlaceInside(Vector3[] outline, DecorEntry entry, List<Vector3[]> obstacles)
+        {
+            var result = new List<Placement>();
+            if (entry.Kind == DecorKind.Network)
+                return result;
+
+            Vector3 min = outline[0];
+            Vector3 max = outline[0];
+            for (int i = 1; i < outline.Length; i++)
             {
-                limitLogged = true;
-                Log.Warning("border decoration limit reached (" + cap + " objects per fill); raise the distance for longer edges.");
+                min = Vector3.Min(min, outline[i]);
+                max = Vector3.Max(max, outline[i]);
+            }
+            float spacing = Mathf.Max(entry.Spacing, 1f);
+
+            // Keep the grid even when the area is too large for the limit: widen it instead of cutting it off.
+            float areaBox = Mathf.Max((max.x - min.x) * (max.z - min.z), 1f);
+            spacing = Mathf.Max(spacing, Mathf.Sqrt(areaBox / MaxObjects));
+
+            TerrainManager tm = Singleton<TerrainManager>.instance;
+            bool ownedOnly = ModSettings.RespectOwnedTiles.value && Singleton<GameAreaManager>.exists;
+            float angle = entry.Rotation * Mathf.Deg2Rad;
+            int cols = Mathf.CeilToInt((max.x - min.x) / spacing);
+            int rows = Mathf.CeilToInt((max.z - min.z) / spacing);
+            for (int ix = 0; ix < cols && result.Count < MaxObjects; ix++)
+            {
+                for (int iz = 0; iz < rows && result.Count < MaxObjects; iz++)
+                {
+                    float jx = (Hash01(ix, iz, 1) - 0.5f) * entry.Jitter * spacing;
+                    float jz = (Hash01(ix, iz, 2) - 0.5f) * entry.Jitter * spacing;
+                    float px = min.x + (ix + 0.5f) * spacing + jx;
+                    float pz = min.z + (iz + 0.5f) * spacing + jz;
+                    if (!InsidePolygon(outline, px, pz))
+                        continue;
+                    var pos = new Vector3(px, 0f, pz);
+                    pos.y = tm.SampleDetailHeight(pos);
+                    if (!Allowed(pos, obstacles, ownedOnly))
+                        continue;
+                    var p = new Placement();
+                    p.Pos = pos;
+                    p.Angle = angle;
+                    result.Add(p);
+                }
             }
             return result;
         }
 
-        internal static bool InsideAnyPublic(List<Vector3[]> polys, float x, float z)
+        private static bool Allowed(Vector3 pos, List<Vector3[]> obstacles, bool ownedOnly)
         {
-            return InsideAny(polys, x, z);
+            if (obstacles != null && InsideAny(obstacles, pos.x, pos.z))
+                return false;
+            if (ownedOnly && Singleton<GameAreaManager>.instance.PointOutOfArea(pos))
+                return false;
+            return true;
+        }
+
+        private static void LogLimit(bool reached, int cap)
+        {
+            if (reached && !limitLogged)
+            {
+                limitLogged = true;
+                Log.Warning("border decoration limit reached (" + cap + " objects per decoration); raise the distance for longer edges.");
+            }
+        }
+
+        /// <summary>Deterministic pseudo random number 0..1 for a grid cell.</summary>
+        private static float Hash01(int x, int z, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 73856093) ^ (uint)(z * 19349663) ^ (uint)(salt * 83492791);
+                h ^= h >> 13;
+                h *= 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xFFFFFF) / (float)0x1000000;
+            }
         }
 
         private static bool InsideAny(List<Vector3[]> polys, float x, float z)
@@ -314,7 +419,7 @@ namespace FreeFill.Data
         }
 
         /// <summary>Point-in-convex-polygon test (either winding).</summary>
-        internal static bool InsideConvex(Vector3[] poly, float x, float z)
+        private static bool InsideConvex(Vector3[] poly, float x, float z)
         {
             float sign = 0f;
             for (int i = 0; i < poly.Length; i++)
@@ -331,6 +436,19 @@ namespace FreeFill.Data
                     return false;
             }
             return true;
+        }
+
+        /// <summary>Even-odd point-in-polygon test in the XZ plane.</summary>
+        private static bool InsidePolygon(Vector3[] poly, float x, float z)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+            {
+                if ((poly[i].z > z) != (poly[j].z > z) &&
+                    x < (poly[j].x - poly[i].x) * (z - poly[i].z) / (poly[j].z - poly[i].z) + poly[i].x)
+                    inside = !inside;
+            }
+            return inside;
         }
     }
 }
