@@ -1,3 +1,10 @@
+## 0.23.0
+- Bend dots: a click only starts a curve inside the drawn dot (my hit-test edit had made the nearest dot win from anywhere, which hijacked node creation and everything else).
+- Network decorations: nodes on sharp corners, even divisions in between (curves followed by short segments), only segments rendered (no node pieces: no spikes or flicker), heights never below the ground between nodes.
+- Edge decorations have a Jitter row (default 0; fill default 50 %); networks ignore it.
+- Arrows: section headers have the arrow on the right, vertically centred; the right-column strip arrow is centred in the strip.
+- Snapping: removed the road-surface line inside the pavement (invisible third line); the ruin edge of rounded road ends is offset along the true normal of the arc.
+
 ## 0.22.1
 - Distance `~`: root cause fixed. Sliders report their own value when resized, shown or moved by the layout; the panel treated that as a change by the player, wrote a number over the `~` and (after release) applied the master value to both X and Z. Events carrying the value the panel itself set are now ignored (and cancel a pending change). The per-frame text check was removed again.
 

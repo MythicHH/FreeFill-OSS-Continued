@@ -205,7 +205,7 @@ namespace FreeFill.Data
                     continue;
 
                 List<Placement> places = entry.Zone == DecorZone.Edge
-                    ? PlaceOnEdge(outline, entry, obstacles)
+                    ? (entry.Kind == DecorKind.Network ? PlaceNetwork(outline, entry) : PlaceOnEdge(outline, entry, obstacles))
                     : PlaceInside(outline, entry, obstacles);
                 d.Pos = new Vector3[places.Count];
                 d.Angle = new float[places.Count];
@@ -286,9 +286,9 @@ namespace FreeFill.Data
             }
             float side = area > 0f ? 1f : -1f;
 
-            bool network = entry.Kind == DecorKind.Network;
-            float spacing = Mathf.Max(entry.Spacing, network ? 6f : 1f);
-            int cap = network ? MaxNetworkNodes : MaxObjects;
+            bool network = false;
+            float spacing = Mathf.Max(entry.Spacing, 1f);
+            int cap = MaxObjects;
             float rot = entry.Rotation * Mathf.Deg2Rad;
 
             TerrainManager tm = Singleton<TerrainManager>.instance;
@@ -311,8 +311,11 @@ namespace FreeFill.Data
 
                 while (next <= len && result.Count < cap)
                 {
-                    float px = a.x + ux * next + nx * entry.Offset;
-                    float pz = a.z + uz * next + nz * entry.Offset;
+                    // Jitter: wander along the edge and a little across it (deterministic per object).
+                    float along = (Hash01(result.Count, 0, 3) - 0.5f) * entry.Jitter * spacing;
+                    float across = (Hash01(result.Count, 0, 4) - 0.5f) * entry.Jitter * spacing * 0.5f;
+                    float px = a.x + ux * (next + along) + nx * (entry.Offset + across);
+                    float pz = a.z + uz * (next + along) + nz * (entry.Offset + across);
                     var pos = new Vector3(px, 0f, pz);
                     pos.y = tm.SampleDetailHeight(pos);
                     next += spacing;
@@ -327,6 +330,129 @@ namespace FreeFill.Data
             }
             LogLimit(result.Count >= cap, cap);
             return result;
+        }
+
+        /// <summary>
+        /// Nodes of a network around the edge: sharp corners are nodes, the stretches between them are
+        /// divided evenly, so the segments lie on the edge (curves are followed by short segments).
+        /// </summary>
+        private static List<Placement> PlaceNetwork(Vector3[] outline, DecorEntry entry)
+        {
+            var result = new List<Placement>();
+
+            // Distinct points of the closed outline.
+            var pts = new List<Vector2>();
+            for (int i = 0; i < outline.Length; i++)
+            {
+                var p = new Vector2(outline[i].x, outline[i].z);
+                if (pts.Count == 0 || (p - pts[pts.Count - 1]).sqrMagnitude > 0.01f)
+                    pts.Add(p);
+            }
+            if (pts.Count > 1 && (pts[0] - pts[pts.Count - 1]).sqrMagnitude <= 0.01f)
+                pts.RemoveAt(pts.Count - 1);
+            int m = pts.Count;
+            if (m < 3)
+                return result;
+
+            float area = 0f;
+            for (int i = 0; i < m; i++)
+            {
+                Vector2 a = pts[i];
+                Vector2 b = pts[(i + 1) % m];
+                area += a.x * b.y - b.x * a.y;
+            }
+            float side = area > 0f ? 1f : -1f;
+
+            float perimeter = 0f;
+            var dirs = new Vector2[m];
+            var lens = new float[m];
+            for (int i = 0; i < m; i++)
+            {
+                Vector2 d = pts[(i + 1) % m] - pts[i];
+                lens[i] = d.magnitude;
+                dirs[i] = lens[i] > 1e-4f ? d / lens[i] : Vector2.zero;
+                perimeter += lens[i];
+            }
+            float spacing = Mathf.Max(Mathf.Max(entry.Spacing, 6f), perimeter / MaxNetworkNodes);
+
+            // Sharp corners start a new run.
+            var sharp = new bool[m];
+            int firstSharp = -1;
+            for (int i = 0; i < m; i++)
+            {
+                Vector2 dIn = dirs[(i - 1 + m) % m];
+                Vector2 dOut = dirs[i];
+                sharp[i] = Vector2.Dot(dIn, dOut) < 0.9f;
+                if (sharp[i] && firstSharp < 0)
+                    firstSharp = i;
+            }
+            int startIndex = firstSharp < 0 ? 0 : firstSharp;
+            if (firstSharp < 0)
+                sharp[0] = true;
+
+            var nodes = new List<Vector2>();
+            int idx = startIndex;
+            int visited = 0;
+            while (visited < m)
+            {
+                // The run from vertex idx to the next sharp vertex.
+                int runStart = idx;
+                float runLen = 0f;
+                int count = 0;
+                do
+                {
+                    runLen += lens[idx];
+                    idx = (idx + 1) % m;
+                    count++;
+                }
+                while (!sharp[idx] && count < m);
+                visited += count;
+
+                Vector2 nIn = Perp(dirs[(runStart - 1 + m) % m], side);
+                Vector2 nOut = Perp(dirs[runStart], side);
+                Vector2 miter = (nIn + nOut) / Mathf.Max(1f + Vector2.Dot(nIn, nOut), 0.35f);
+                nodes.Add(pts[runStart] + miter * entry.Offset);
+
+                int segCount = Mathf.Max(1, Mathf.RoundToInt(runLen / spacing));
+                int seg = runStart;
+                float segStart = 0f;
+                for (int j = 1; j < segCount; j++)
+                {
+                    float dist = runLen * j / segCount;
+                    while (seg != idx && segStart + lens[seg] < dist)
+                    {
+                        segStart += lens[seg];
+                        seg = (seg + 1) % m;
+                    }
+                    Vector2 pos = pts[seg] + dirs[seg] * (dist - segStart);
+                    nodes.Add(pos + Perp(dirs[seg], side) * entry.Offset);
+                }
+            }
+
+            // Heights: never below the ground between two nodes, slightly raised against flickering.
+            TerrainManager tm = Singleton<TerrainManager>.instance;
+            int n = nodes.Count;
+            var h = new float[n];
+            var hMid = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                h[i] = tm.SampleDetailHeight(new Vector3(nodes[i].x, 0f, nodes[i].y));
+                Vector2 mid = (nodes[i] + nodes[(i + 1) % n]) * 0.5f;
+                hMid[i] = tm.SampleDetailHeight(new Vector3(mid.x, 0f, mid.y));
+            }
+            for (int i = 0; i < n; i++)
+            {
+                float y = Mathf.Max(h[i], Mathf.Max(hMid[i], hMid[(i - 1 + n) % n])) + 0.1f;
+                var pl = new Placement();
+                pl.Pos = new Vector3(nodes[i].x, y, nodes[i].y);
+                result.Add(pl);
+            }
+            return result;
+        }
+
+        private static Vector2 Perp(Vector2 dir, float side)
+        {
+            return new Vector2(dir.y * side, -dir.x * side);
         }
 
         /// <summary>Positions on a jittered grid inside the fill (networks are not placed inside).</summary>

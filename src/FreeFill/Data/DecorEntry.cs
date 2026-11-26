@@ -20,8 +20,8 @@ namespace FreeFill.Data
         // Edge only: offset from the edge (metres), positive = outwards.
         public float Offset;
 
-        // Fill only: how far objects wander from their grid position (0..1 of the spacing).
-        public float Jitter = 0.5f;
+        // How far objects wander from their regular position (0..1 of the spacing); not used for networks.
+        public float Jitter;
 
         // Rotation of props (degrees): relative to the edge direction on the edge, absolute inside.
         public float Rotation;

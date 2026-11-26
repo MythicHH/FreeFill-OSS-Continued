@@ -90,7 +90,7 @@ namespace FreeFill.UI
             public ThumbView Thumb;
             public UILabel Label;
             public IconButton Remove;
-            public SliderRow Gap, Mid, Angle;
+            public SliderRow Gap, Mid, Jitter, Angle;
             public string Shown;
         }
 
@@ -343,7 +343,7 @@ namespace FreeFill.UI
             sec.Arrow = sec.Header.AddUIComponent<UITextureSprite>();
             sec.Arrow.isInteractive = false;
             sec.Arrow.size = new Vector2(22f, 22f);
-            sec.Arrow.relativePosition = new Vector3((GroupWidth - 22f) * 0.5f, (HeaderHeight - 22f) * 0.5f);
+            sec.Arrow.relativePosition = new Vector3(GroupWidth - 22f - 6f, (HeaderHeight - 22f) * 0.5f);
             sec.Header.eventClick += (c, p) =>
             {
                 sec.Open.value = !sec.Open.value;
@@ -669,6 +669,7 @@ namespace FreeFill.UI
             paneContent.isVisible = open;
             paneArrow.SetIcon(open ? "arrow_left" : "arrow_right");
             paneStrip.height = height - 40f - Pad;
+            paneArrow.Button.relativePosition = new Vector3((paneStrip.width - 22f) * 0.5f, (paneStrip.height - 22f) * 0.5f);
             if (!Mathf.Approximately(root.width, width) || !Mathf.Approximately(root.height, height))
                 root.size = new Vector2(width, height);
             dragHandle.size = new Vector2(width, 36f);
@@ -1054,6 +1055,7 @@ namespace FreeFill.UI
         {
             var e = new DecorEntry();
             e.Zone = decorZone;
+            e.Jitter = DefaultJitter(decorZone);
             FreeFillUI.CurrentStyle.Decors.Add(e);
             FreeFillUI.ApplyToSelected();
         }
@@ -1077,26 +1079,30 @@ namespace FreeFill.UI
             FreeFillUI.ApplyToSelected();
         }
 
-        // The middle row: the offset from the edge, or the jitter inside the fill.
+        /// <summary>Default jitter of a new entry: none along an edge, some inside a fill.</summary>
+        public static float DefaultJitter(DecorZone zone)
+        {
+            return zone == DecorZone.Fill ? 0.5f : 0f;
+        }
+
+        // The offset of an edge decoration from the edge.
         private static void OnDecorMid(int index, float value)
         {
             DecorEntry e = GetEntry(index);
-            if (e == null)
+            float v = Mathf.Round(Mathf.Clamp(value, -10f, 10f) * 10f) / 10f;
+            if (e == null || Mathf.Approximately(v, e.Offset))
                 return;
-            if (e.Zone == DecorZone.Edge)
-            {
-                float v = Mathf.Round(Mathf.Clamp(value, -10f, 10f) * 10f) / 10f;
-                if (Mathf.Approximately(v, e.Offset))
-                    return;
-                e.Offset = v;
-            }
-            else
-            {
-                float v = Mathf.Round(Mathf.Clamp01(value) * 20f) / 20f;
-                if (Mathf.Approximately(v, e.Jitter))
-                    return;
-                e.Jitter = v;
-            }
+            e.Offset = v;
+            FreeFillUI.ApplyToSelected();
+        }
+
+        private static void OnDecorJitter(int index, float value)
+        {
+            DecorEntry e = GetEntry(index);
+            float v = Mathf.Round(Mathf.Clamp01(value) * 20f) / 20f;
+            if (e == null || Mathf.Approximately(v, e.Jitter))
+                return;
+            e.Jitter = v;
             FreeFillUI.ApplyToSelected();
         }
 
@@ -1179,16 +1185,21 @@ namespace FreeFill.UI
 
                 ui.Gap = AddRow(decorBody, y + 44f, L.Get("lbl_decor_gap"), dark, 1f, 64f, 0.5f, 1f,
                     v => OnDecorGap(index, v), ParseNumber, () => OnDecorGap(index, 8f), true);
+                float ry = y + 44f + RowHeight;
                 if (decorZone == DecorZone.Edge)
-                    ui.Mid = AddRow(decorBody, y + 44f + RowHeight, L.Get("lbl_decor_offset"), dark, -10f, 10f, 0.1f, 0.5f,
+                {
+                    ui.Mid = AddRow(decorBody, ry, L.Get("lbl_decor_offset"), dark, -10f, 10f, 0.1f, 0.5f,
                         v => OnDecorMid(index, v), ParseNumber, () => OnDecorMid(index, 0f), true);
-                else
-                    ui.Mid = AddRow(decorBody, y + 44f + RowHeight, L.Get("lbl_decor_jitter"), dark, 0f, 1f, 0.05f, 0.05f,
-                        v => OnDecorMid(index, v), ParsePercent, () => OnDecorMid(index, 0.5f), true);
-                ui.Angle = AddRow(decorBody, y + 44f + 2f * RowHeight, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
+                    ry += RowHeight;
+                }
+                ui.Jitter = AddRow(decorBody, ry, L.Get("lbl_decor_jitter"), dark, 0f, 1f, 0.05f, 0.05f,
+                    v => OnDecorJitter(index, v), ParsePercent, () => OnDecorJitter(index, DefaultJitter(decorZone)), true);
+                ry += RowHeight;
+                ui.Angle = AddRow(decorBody, ry, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
                     v => OnDecorAngle(index, v), ParseNumber, () => OnDecorAngle(index, 0f), true);
+                ry += RowHeight;
                 entryUIs.Add(ui);
-                y += 44f + 3f * RowHeight + 10f;
+                y = ry + 10f;
             }
 
             AddBarButton(decorBody, L.Get("btn_add_decor"), L.Get("btn_add_decor"), 8f, y, GroupWidth - 16f, 26f, AddDecor);
@@ -1222,7 +1233,9 @@ namespace FreeFill.UI
                 if (e == null)
                     continue;
                 FlushPending(ui.Gap);
-                FlushPending(ui.Mid);
+                if (ui.Mid != null)
+                    FlushPending(ui.Mid);
+                FlushPending(ui.Jitter);
                 FlushPending(ui.Angle);
 
                 string key = (int)e.Kind + "|" + (e.Name ?? string.Empty);
@@ -1234,16 +1247,18 @@ namespace FreeFill.UI
                 }
 
                 bool has = e.HasAsset;
+                bool network = e.Kind == DecorKind.Network;
                 ShowRow(ui.Gap, Mathf.Clamp(e.Spacing, 1f, 64f), "0.0", "m", 1f);
-                if (e.Zone == DecorZone.Edge)
+                if (ui.Mid != null)
                     ShowRow(ui.Mid, Mathf.Clamp(e.Offset, -10f, 10f), "0.0", "m", 1f);
-                else
-                    ShowRow(ui.Mid, Mathf.Clamp01(e.Jitter), "0", "%", 100f);
+                ShowRow(ui.Jitter, Mathf.Clamp01(e.Jitter), "0", "%", 100f);
                 ShowRow(ui.Angle, Mathf.Clamp(e.Rotation, 0f, 360f), "0", "\u00B0", 1f);
 
                 SetRowEnabled(ui.Gap, has, !Mathf.Approximately(e.Spacing, 8f));
-                SetRowEnabled(ui.Mid, has, e.Zone == DecorZone.Edge ? !Mathf.Approximately(e.Offset, 0f) : !Mathf.Approximately(e.Jitter, 0.5f));
-                SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree && e.Kind != DecorKind.Network, !Mathf.Approximately(e.Rotation, 0f));
+                if (ui.Mid != null)
+                    SetRowEnabled(ui.Mid, has, !Mathf.Approximately(e.Offset, 0f));
+                SetRowEnabled(ui.Jitter, has && !network, !Mathf.Approximately(e.Jitter, DefaultJitter(e.Zone)));
+                SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree && !network, !Mathf.Approximately(e.Rotation, 0f));
             }
         }
 

@@ -1767,7 +1767,10 @@ namespace FreeFill.Tool
                 if (sp.z <= 0f)
                     continue;
                 float d = Vector2.Distance(new Vector2(sp.x, sp.y), Input.mousePosition);
-                if (d < bestDist)
+                // Only inside the drawn dot (plus a small margin): a click anywhere else must add a node,
+                // move a side or select, not start a curve.
+                float limit = BendDotPixels(cam, ea, eb, selected.Handles[ed].HasValue) + 3f;
+                if (d < limit && d < bestDist)
                 {
                     bestDist = d;
                     best = ed;

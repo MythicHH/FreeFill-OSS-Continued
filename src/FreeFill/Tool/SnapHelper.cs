@@ -1176,13 +1176,6 @@ namespace FreeFill.Tool
             EmitRuns(c1, ok, steps, true, output, RoadEdge.Pavement, openStart, openEnd);
             EmitRuns(c2, ok, steps, true, output, RoadEdge.Pavement, openStart, openEnd);
 
-            // The edge of the road surface inside the pavement.
-            if (roadEdge)
-            {
-                EmitRuns(a1, ok, steps, true, output, RoadEdge.Road, openStart, openEnd);
-                EmitRuns(a2, ok, steps, true, output, RoadEdge.Road, openStart, openEnd);
-            }
-
             // The outer edge of the ruined ground strip along both sides.
             if (ruin)
             {
@@ -1462,15 +1455,24 @@ namespace FreeFill.Tool
             int before = output.Count;
             EmitRuns(c, ok, steps, false, output);
 
-            // The ruin edge follows the same arc, pushed away from the node.
+            // The ruin edge follows the same arc, pushed outwards along the normal of the arc (away from the node).
             var outer = new Vector3[steps + 1];
             for (int k = 0; k <= steps; k++)
             {
                 Vector3 p = curve.Position((float)k / steps);
-                float dx = np.x - p.x;
-                float dz = np.z - p.z;
-                float l = Mathf.Sqrt(dx * dx + dz * dz);
-                outer[k] = l > 1e-3f ? new Vector3(p.x - dx / l * RuinWidth, p.y, p.z - dz / l * RuinWidth) : p;
+                Vector3 pa = curve.Position(Mathf.Max(0f, (k - 0.5f) / steps));
+                Vector3 pb = curve.Position(Mathf.Min(1f, (k + 0.5f) / steps));
+                float tx = pb.x - pa.x;
+                float tz = pb.z - pa.z;
+                float tl = Mathf.Sqrt(tx * tx + tz * tz);
+                float nx = tl > 1e-4f ? tz / tl : 0f;
+                float nz = tl > 1e-4f ? -tx / tl : 0f;
+                if (nx * (p.x - np.x) + nz * (p.z - np.z) < 0f)
+                {
+                    nx = -nx;
+                    nz = -nz;
+                }
+                outer[k] = new Vector3(p.x + nx * RuinWidth, p.y, p.z + nz * RuinWidth);
             }
             EmitRuns(outer, ok, steps, false, output, RoadEdge.Ruin);
             for (int i = before; i < output.Count; i++)

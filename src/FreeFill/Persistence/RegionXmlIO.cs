@@ -197,7 +197,7 @@ namespace FreeFill.Persistence
                 d.Name = de.GetAttribute("name");
                 d.Spacing = Mathf.Clamp(ParseFloat(de.GetAttribute("spacing"), 8f), 1f, 64f);
                 d.Offset = Mathf.Clamp(ParseFloat(de.GetAttribute("offset"), 0f), -10f, 10f);
-                d.Jitter = Mathf.Clamp01(ParseFloat(de.GetAttribute("jitter"), 0.5f));
+                d.Jitter = Mathf.Clamp01(ParseFloat(de.GetAttribute("jitter"), d.Zone == DecorZone.Fill ? 0.5f : 0f));
                 d.Rotation = ParseFloat(de.GetAttribute("rotation"), 0f);
                 s.Decors.Add(d);
             }
