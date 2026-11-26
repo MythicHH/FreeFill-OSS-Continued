@@ -23,6 +23,7 @@ libs/asm/
 libs/imt-decompiled/
 libs/ToolBase.decompiled.txt
 libs/UnifiedUILib.dll
+scripts/
 
 # 本地反编译工作区（仅供开发时参考，勿发布）
 work/
