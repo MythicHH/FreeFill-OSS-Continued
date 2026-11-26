@@ -178,14 +178,10 @@ namespace FreeFill.Data
             }
         }
 
-        /// <summary>How far (metres) the road area of a level lies outside the pavement edge (negative = inside).</summary>
-        private static float LevelShift(RoadEdge level, NetInfo info)
+        /// <summary>How far (metres) the road area of a level lies outside the pavement edge.</summary>
+        private static float LevelShift(RoadEdge level)
         {
-            if (level == RoadEdge.Ruin)
-                return SnapHelper.RuinWidth;
-            if (level == RoadEdge.Road && info != null && info.m_pavementWidth > 0.5f)
-                return -info.m_pavementWidth;
-            return 0f;
+            return level == RoadEdge.Ruin ? SnapHelper.RuinWidth : 0f;
         }
 
         private static void CollectRoads(Vector3 min, Vector3 max, List<Vector3[]> output, RoadEdge level)
@@ -236,7 +232,7 @@ namespace FreeFill.Data
                     side1 = SnapHelper.MakeSide(sl, sld, sls, er, erd, ers);
                     side2 = SnapHelper.MakeSide(sr, srd, srs, el, eld, els);
                 }
-                AddStrip(side1, side2, LevelShift(level, info), tm, output);
+                AddStrip(side1, side2, LevelShift(level), tm, output);
             }
 
             AddJunctions(nodes, segs, min, max, tm, output, level);
@@ -353,7 +349,7 @@ namespace FreeFill.Data
                     ushort id = nodeIds[q];
                     segs[id].CalculateCorner(id, true, nodeStart[q], true, out pl, out dl, out sl);
                     segs[id].CalculateCorner(id, true, nodeStart[q], false, out pr, out dr, out sr);
-                    float js = LevelShift(level, segs[id].Info);
+                    float js = LevelShift(level);
                     float wx = pl.x - pr.x;
                     float wz = pl.z - pr.z;
                     float wl = Mathf.Sqrt(wx * wx + wz * wz);
@@ -376,7 +372,7 @@ namespace FreeFill.Data
                 {
                     // A lone road end is rounded like the game draws it; junctions get their kerb arcs.
                     Bezier3 curve;
-                    float arcShift = LevelShift(level, segs[nodeIds[q]].Info);
+                    float arcShift = LevelShift(level);
                     bool have = cnt == 1
                         ? SnapHelper.DeadEndCurve(segs, nodeIds[0], nodeStart[0], out curve)
                         : SnapHelper.NodeCorner(np, segs, q, (q + 1) % cnt, out curve);

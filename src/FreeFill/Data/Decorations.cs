@@ -286,7 +286,6 @@ namespace FreeFill.Data
             }
             float side = area > 0f ? 1f : -1f;
 
-            bool network = false;
             float spacing = Mathf.Max(entry.Spacing, 1f);
             int cap = MaxObjects;
             float rot = entry.Rotation * Mathf.Deg2Rad;
@@ -319,7 +318,7 @@ namespace FreeFill.Data
                     var pos = new Vector3(px, 0f, pz);
                     pos.y = tm.SampleDetailHeight(pos);
                     next += spacing;
-                    if (!network && !Allowed(pos, obstacles, ownedOnly))
+                    if (!Allowed(pos, obstacles, ownedOnly))
                         continue;
                     var p = new Placement();
                     p.Pos = pos;

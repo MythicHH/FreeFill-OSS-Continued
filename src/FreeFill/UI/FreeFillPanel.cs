@@ -580,12 +580,6 @@ namespace FreeFill.UI
             label.textColor = new Color32(185, 190, 198, 255);
         }
 
-        private static void AddSectionLabelIn(UIComponent parent, string text, float y)
-        {
-            UILabel label = AddLabel(parent, text, 2f, y, 0.75f);
-            label.textColor = new Color32(185, 190, 198, 255);
-        }
-
         private static UISlider AddSlider(UIComponent parent, float x, float y, float width, float height, float min, float max, float step)
         {
             UISlider slider = parent.AddUIComponent<UISlider>();
@@ -1124,7 +1118,7 @@ namespace FreeFill.UI
             for (int i = 0; i < s.Decors.Count; i++)
             {
                 if (s.Decors[i].Zone == decorZone)
-                    sb.Append(i).Append(',');
+                    sb.Append(i).Append(s.Decors[i].Kind == DecorKind.Network ? "n," : ",");
             }
             return sb.ToString();
         }
@@ -1192,12 +1186,15 @@ namespace FreeFill.UI
                         v => OnDecorMid(index, v), ParseNumber, () => OnDecorMid(index, 0f), true);
                     ry += RowHeight;
                 }
-                ui.Jitter = AddRow(decorBody, ry, L.Get("lbl_decor_jitter"), dark, 0f, 1f, 0.05f, 0.05f,
-                    v => OnDecorJitter(index, v), ParsePercent, () => OnDecorJitter(index, DefaultJitter(decorZone)), true);
-                ry += RowHeight;
-                ui.Angle = AddRow(decorBody, ry, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
-                    v => OnDecorAngle(index, v), ParseNumber, () => OnDecorAngle(index, 0f), true);
-                ry += RowHeight;
+                if (s.Decors[i].Kind != DecorKind.Network)
+                {
+                    ui.Jitter = AddRow(decorBody, ry, L.Get("lbl_decor_jitter"), dark, 0f, 1f, 0.05f, 0.05f,
+                        v => OnDecorJitter(index, v), ParsePercent, () => OnDecorJitter(index, DefaultJitter(decorZone)), true);
+                    ry += RowHeight;
+                    ui.Angle = AddRow(decorBody, ry, L.Get("lbl_decor_angle"), dark, 0f, 360f, 5f, 15f,
+                        v => OnDecorAngle(index, v), ParseNumber, () => OnDecorAngle(index, 0f), true);
+                    ry += RowHeight;
+                }
                 entryUIs.Add(ui);
                 y = ry + 10f;
             }
@@ -1235,8 +1232,11 @@ namespace FreeFill.UI
                 FlushPending(ui.Gap);
                 if (ui.Mid != null)
                     FlushPending(ui.Mid);
-                FlushPending(ui.Jitter);
-                FlushPending(ui.Angle);
+                if (ui.Jitter != null)
+                {
+                    FlushPending(ui.Jitter);
+                    FlushPending(ui.Angle);
+                }
 
                 string key = (int)e.Kind + "|" + (e.Name ?? string.Empty);
                 if (key != ui.Shown)
@@ -1247,18 +1247,20 @@ namespace FreeFill.UI
                 }
 
                 bool has = e.HasAsset;
-                bool network = e.Kind == DecorKind.Network;
                 ShowRow(ui.Gap, Mathf.Clamp(e.Spacing, 1f, 64f), "0.0", "m", 1f);
                 if (ui.Mid != null)
                     ShowRow(ui.Mid, Mathf.Clamp(e.Offset, -10f, 10f), "0.0", "m", 1f);
-                ShowRow(ui.Jitter, Mathf.Clamp01(e.Jitter), "0", "%", 100f);
-                ShowRow(ui.Angle, Mathf.Clamp(e.Rotation, 0f, 360f), "0", "\u00B0", 1f);
 
                 SetRowEnabled(ui.Gap, has, !Mathf.Approximately(e.Spacing, 8f));
                 if (ui.Mid != null)
                     SetRowEnabled(ui.Mid, has, !Mathf.Approximately(e.Offset, 0f));
-                SetRowEnabled(ui.Jitter, has && !network, !Mathf.Approximately(e.Jitter, DefaultJitter(e.Zone)));
-                SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree && !network, !Mathf.Approximately(e.Rotation, 0f));
+                if (ui.Jitter != null)
+                {
+                    ShowRow(ui.Jitter, Mathf.Clamp01(e.Jitter), "0", "%", 100f);
+                    ShowRow(ui.Angle, Mathf.Clamp(e.Rotation, 0f, 360f), "0", "\u00B0", 1f);
+                    SetRowEnabled(ui.Jitter, has, !Mathf.Approximately(e.Jitter, DefaultJitter(e.Zone)));
+                    SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree, !Mathf.Approximately(e.Rotation, 0f));
+                }
             }
         }
 

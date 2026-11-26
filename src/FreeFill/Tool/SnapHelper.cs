@@ -37,7 +37,7 @@ namespace FreeFill.Tool
         public Vector3 EdgeB;
         public bool HasEdge;
 
-        // The road edge (road surface, pavement or ruin) the position lies on, when it snapped to one.
+        // The road edge (pavement or ruin) the position lies on, when it snapped to one.
         public bool HasRoadLevel;
         public RoadEdge RoadLevel;
 
@@ -1123,7 +1123,7 @@ namespace FreeFill.Tool
                 float margin = r + 2f;
                 if (!BezierNear(side1, center, margin) && !BezierNear(side2, center, margin))
                     continue;
-                AddSideChains(side1, side2, segs[i].Info != null ? segs[i].Info.m_pavementWidth : 0f, IsContinuation(nodes, segs[i].m_startNode), IsContinuation(nodes, segs[i].m_endNode), tm, output);
+                AddSideChains(side1, side2, IsContinuation(nodes, segs[i].m_startNode), IsContinuation(nodes, segs[i].m_endNode), tm, output);
             }
 
             AddNodeChains(nodes, segs, center, r, tm, output);
@@ -1136,7 +1136,7 @@ namespace FreeFill.Tool
             return node != 0 && nodes[node].CountSegments() == 2;
         }
 
-        private static void AddSideChains(Bezier3 side1, Bezier3 side2, float pavement, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
+        private static void AddSideChains(Bezier3 side1, Bezier3 side2, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
         {
             float len = Mathf.Sqrt(Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
@@ -1144,12 +1144,8 @@ namespace FreeFill.Tool
             var c2 = new Vector3[steps + 1];
             var r1 = new Vector3[steps + 1];
             var r2 = new Vector3[steps + 1];
-            var a1 = new Vector3[steps + 1];
-            var a2 = new Vector3[steps + 1];
             var ok = new bool[steps + 1];
-            var okRoad = new bool[steps + 1];
             bool ruin = false;
-            bool roadEdge = false;
             for (int k = 0; k <= steps; k++)
             {
                 float t = (float)k / steps;
@@ -1165,10 +1161,6 @@ namespace FreeFill.Tool
                 c2[k] = new Vector3(p2.x - ux * inset, p2.y, p2.z - uz * inset);
                 float outer = width > 1f ? RuinWidth : 0f;
                 ruin |= outer > 0f;
-                float asphalt = width > 2f * pavement + 1f && pavement > 0.5f ? inset + pavement : 0f;
-                roadEdge |= asphalt > 0f;
-                a1[k] = new Vector3(p1.x + ux * asphalt, p1.y, p1.z + uz * asphalt);
-                a2[k] = new Vector3(p2.x - ux * asphalt, p2.y, p2.z - uz * asphalt);
                 r1[k] = new Vector3(p1.x - ux * outer, p1.y, p1.z - uz * outer);
                 r2[k] = new Vector3(p2.x + ux * outer, p2.y, p2.z + uz * outer);
                 ok[k] = RoadSampleOnGround(p1, tm) && RoadSampleOnGround(p2, tm);

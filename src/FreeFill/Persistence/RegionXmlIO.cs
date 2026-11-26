@@ -183,7 +183,7 @@ namespace FreeFill.Persistence
             s.SmartDetection = ParseInt(styleEl.GetAttribute("smart"), legacyFit) != 0;
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
             int edge = ParseInt(styleEl.GetAttribute("edge"), 0);
-            s.EdgeLevel = edge >= 1 && edge <= 2 ? (RoadEdge)edge : RoadEdge.Pavement;
+            s.EdgeLevel = edge >= 1 ? RoadEdge.Ruin : RoadEdge.Pavement;
             s.Decors.Clear();
             foreach (System.Xml.XmlNode node in styleEl.ChildNodes)
             {
