@@ -23,7 +23,9 @@ libs/asm/
 libs/imt-decompiled/
 libs/ToolBase.decompiled.txt
 libs/UnifiedUILib.dll
+# 本地开发/协作流程脚本与说明（不随发布包提供）
 scripts/
+GIT-WORKFLOW.md
 
 # 本地反编译工作区（仅供开发时参考，勿发布）
 work/

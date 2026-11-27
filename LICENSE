@@ -14,11 +14,6 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
-This mod embeds the AssetBundle resources (decal shader, mesh and materials)
-extracted from the Intersection Marking Tool (NodeMarkup) by MacSergey,
-which is licensed under the MIT License. See
-https://github.com/MacSergey/NodeMarkup for the original project.
-
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -26,3 +21,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Third-party components (the embedded NodeMarkup/IMT decal AssetBundle and
+CitiesHarmony.API.dll) are MIT licensed and listed with their notices in
+THIRD-PARTY-NOTICES.md.

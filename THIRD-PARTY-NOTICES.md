@@ -1,10 +1,10 @@
 # Third-party notices
 
-FreeFill itself is MIT licensed (see LICENSE). It uses and, in built releases, redistributes the following MIT-licensed work. Their notices are reproduced here as the licenses require.
+FreeFill is MIT licensed — see [LICENSE](LICENSE). Built releases contain `FreeFill.dll` (with the IMT decal AssetBundle embedded) and `CitiesHarmony.API.dll`. The MIT notices for those redistributed components are reproduced below. Build-time and optional integrations are listed at the end; none of their code or binaries are shipped.
 
 ## Intersection Marking Tool / NodeMarkup (git submodule `externals/NodeMarkup`)
 
-The decal shader, mesh and materials of the built `FreeFill.dll` are the `imt-win` AssetBundle from this project. https://github.com/MacSergey/NodeMarkup
+The decal shader, mesh and materials in `FreeFill.dll` are the `imt-win` AssetBundle from this project. Submodule pinned at `cbc3ec2` (v1.15). https://github.com/MacSergey/NodeMarkup
 
 MIT License
 
@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## CitiesHarmony (git submodule `externals/CitiesHarmony`)
 
-The mod ships and depends on `CitiesHarmony.API.dll`. https://github.com/boformer/CitiesHarmony
+`CitiesHarmony.API.dll` ships with the mod; the binary comes from the `CitiesHarmony.API` 2.2.0 NuGet package (MIT). The submodule is pinned at `b3df328` (v2.2.2 + 3 commits) and is not itself shipped. The Harmony runtime is provided by the separately installed CitiesHarmony mod. https://github.com/boformer/CitiesHarmony
 
 MIT License
 
@@ -53,3 +53,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The NuGet package metadata also lists `Copyright 2020 boformer` (the same author) with an MIT license expression.
+
+## Build-time and optional components (not redistributed)
+
+- `Microsoft.NETFramework.ReferenceAssemblies` 1.0.3 — MIT, Microsoft. Build-only reference assemblies; not included in releases.
+- [UnifiedUI](https://github.com/kianzarrin/UnifiedUI) — optional toolbar integration detected by reflection; MIT License, Copyright (c) 2022 UnifiedUI. Its DLL is not shipped.
+- Network Anarchy and 81 Tiles 2 — their toggles are read by reflection when installed; no code or assets from either mod are shipped.
