@@ -12,8 +12,8 @@ Known issues:
 
 The UI is inspired by Network Anarchy and the decal rendering uses resources from Intersection Marking Tool.
 
-The original mod and this continuation have both been entirely coded with AI. I retain full control of the mod's direction and all decisions made. The logo was created by me in vectorpea.
+The original mod and this continuation have both been entirely coded with AI. I retain full control of the mod's direction and all decisions made. The logo was created by me in Vectorpea
 
 ## License
 
-FreeFill is MIT licensed (see [LICENSE](LICENSE)). Built releases embed the NodeMarkup/IMT decal AssetBundle (MIT) and ship `CitiesHarmony.API.dll` (MIT). All third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The original FreeFill is MIT licensed (see [LICENSE](LICENSE)). Built releases embed the NodeMarkup/IMT decal AssetBundle (MIT) and ship `CitiesHarmony.API.dll` (MIT). All third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
