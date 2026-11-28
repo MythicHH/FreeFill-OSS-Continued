@@ -1,4 +1,6 @@
-#### FreeFill OSS Continued
+<img src="https://github.com/MythicHH/FreeFill-OSS-Continued/blob/main/assets/icon80.png?raw=true">
+
+## FreeFill OSS Continued
 
 This mod is a continuation of the last publicly available source code by Noeru. It has been significantly rearchitected to fix bugs and add features requested in the original mod's comments. I therefore cannot guarantee backwards compatibility with decals drawn with that mod and this mod, especially since the other mod is still in active development.
 
