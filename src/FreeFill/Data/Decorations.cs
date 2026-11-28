@@ -164,6 +164,8 @@ namespace FreeFill.Data
                 Vector3 lb = b - normal * halfWidth;
                 Vector3 ra = a + normal * halfWidth;
                 Vector3 rb = b + normal * halfWidth;
+                // Both control points lie along dir, so the strip is straight and ends exactly at b.
+                // (These are positions, not tangents: the end control point is lb - third.)
                 Matrix4x4 left = NetSegment.CalculateControlMatrix(la, la + third, lb - third, lb, ra, ra + third, rb - third, rb, mid, 0.05f);
                 Matrix4x4 right = NetSegment.CalculateControlMatrix(ra, ra + third, rb - third, rb, la, la + third, lb - third, lb, mid, 0.05f);
                 Vector4 scale = new Vector4(1f / (2f * halfWidth), 1f / len, 1f, 1f);

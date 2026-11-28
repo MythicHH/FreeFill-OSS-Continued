@@ -1,3 +1,6 @@
+## 0.24.1
+- Network decorations: the end tangent of each rendered segment points along the travel direction (it was reversed, so every segment overshot its end and stuck out over the corners).
+
 ## 0.24.0
 - Overlay lines (outline, guides, handles) are drawn within +-60 m of their height instead of +-5 m, so they no longer vanish where the terrain is bumpy.
 - Prop and tree decorations use the render distance of the mod settings instead of the asset's own (restored after each draw).
