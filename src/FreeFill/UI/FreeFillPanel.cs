@@ -770,7 +770,7 @@ namespace FreeFill.UI
                 SetRowEnabled(distRow, !s.RandomOn, differ || !Mathf.Approximately(s.Spacing, 1f));
                 SetRowEnabled(spaceXRow, !s.RandomOn, !Mathf.Approximately(s.Spacing, 1f));
                 SetRowEnabled(spaceZRow, !s.RandomOn, !Mathf.Approximately(s.SpacingZ, 1f));
-                SetRowEnabled(randomRow, true, s.RandomSpread > 0f);
+                SetRowEnabled(randomRow, s.RandomOn, s.RandomSpread > 0f);
                 SetBarActive(randomBar, s.RandomOn);
 
                 bool customColor = s.Color.HasValue;

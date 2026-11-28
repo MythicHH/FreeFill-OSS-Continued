@@ -91,38 +91,33 @@ namespace FreeFill.Data
 
         private static void RenderOne(RenderManager.CameraInfo cameraInfo, Placed d)
         {
-            // Everything follows the render distance of the mod settings, not the distances of the assets.
             float maxDist = ModSettings.RenderDistance.value > 0 ? ModSettings.RenderDistance.value : 1e9f;
             float maxSqr = maxDist * maxDist;
 
+            // Props and trees are only drawn as full meshes, within the LOD switch distance of the asset (and the mod
+            // distance). The game's LOD batches belong to real objects: queueing virtual instances there made some props
+            // throw every frame (their LOD textures are only set up for props that exist in the city) and made tree
+            // LODs flicker and drop out.
             if (d.Kind == DecorKind.Prop && d.Prop != null)
             {
-                float oldMax = d.Prop.m_maxRenderDistance;
-                d.Prop.m_maxRenderDistance = Mathf.Max(oldMax, maxDist);
-                try
+                float reach = Mathf.Min(maxDist, d.Prop.m_lodRenderDistance);
+                float reachSqr = reach * reach;
+                for (int i = 0; i < d.Pos.Length; i++)
                 {
-                    for (int i = 0; i < d.Pos.Length; i++)
-                    {
-                        if ((d.Pos[i] - cameraInfo.m_position).sqrMagnitude > maxSqr)
-                            continue;
-                        var rnd = new Randomizer(i + 1);
-                        Color color = d.Prop.GetColor(ref rnd);
-                        PropInstance.RenderInstance(cameraInfo, d.Prop, default(InstanceID), d.Pos[i], 1f, d.Angle[i], color, RenderManager.DefaultColorLocation, true);
-                    }
-                }
-                finally
-                {
-                    d.Prop.m_maxRenderDistance = oldMax;
+                    if ((d.Pos[i] - cameraInfo.m_position).sqrMagnitude > reachSqr)
+                        continue;
+                    var rnd = new Randomizer(i + 1);
+                    Color color = d.Prop.GetColor(ref rnd);
+                    PropInstance.RenderInstance(cameraInfo, d.Prop, default(InstanceID), d.Pos[i], 1f, d.Angle[i], color, RenderManager.DefaultColorLocation, true);
                 }
             }
             else if (d.Kind == DecorKind.Tree && d.Tree != null)
             {
-                // TreeInfo has no max render distance (only the LOD switch distance), so the
-                // mod distance is applied by the check in the loop; RenderInstance then picks
-                // the full mesh or the LOD itself.
+                float reach = Mathf.Min(maxDist, d.Tree.m_lodRenderDistance);
+                float reachSqr = reach * reach;
                 for (int i = 0; i < d.Pos.Length; i++)
                 {
-                    if ((d.Pos[i] - cameraInfo.m_position).sqrMagnitude > maxSqr)
+                    if ((d.Pos[i] - cameraInfo.m_position).sqrMagnitude > reachSqr)
                         continue;
                     TreeInstance.RenderInstance(cameraInfo, d.Tree, d.Pos[i], 1f, 1f, RenderManager.DefaultColorLocation, false);
                 }

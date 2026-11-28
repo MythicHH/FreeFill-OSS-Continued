@@ -81,6 +81,32 @@ namespace FreeFill.Render
         /// <summary>The shared cube mesh.</summary>
         public static Mesh SharedMesh => sharedMesh;
 
+        // Copy of the cube with huge bounds. The shader stretches the cube to the size of a piece, but Unity culls
+        // by the bounds of the unit cube at the piece centre: when that centre left the view (close to a large fill,
+        // at a low angle) the whole piece was culled although most of it was visible.
+        private static Mesh cullMesh;
+        private static Mesh cullSource;
+
+        /// <summary>The cube mesh to draw pieces with (same shape, bounds that never cull a visible piece).</summary>
+        public static Mesh DrawMesh
+        {
+            get
+            {
+                if (sharedMesh == null)
+                    return null;
+                if (cullMesh == null || cullSource != sharedMesh)
+                {
+                    if (cullMesh != null)
+                        UnityEngine.Object.Destroy(cullMesh);
+                    cullMesh = UnityEngine.Object.Instantiate(sharedMesh);
+                    cullMesh.name = "FreeFill_cube";
+                    cullMesh.bounds = new Bounds(Vector3.zero, new Vector3(6000f, 6000f, 6000f));
+                    cullSource = sharedMesh;
+                }
+                return cullMesh;
+            }
+        }
+
         /// <summary>Filler material for a piece with the given number of vertices.</summary>
         public static Material GetFillerMaterial(int vertexCount)
         {

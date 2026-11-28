@@ -1,3 +1,9 @@
+## 0.24.2
+- Random spacing off greys out the random amount slider.
+- Prop and tree decorations are drawn as full meshes only, within the asset's LOD switch distance (and the mod render distance). Virtual instances in the game's LOD batches made some props throw `ArgumentNullException` in `PropInstance.RenderLod` every frame, made tree LODs flicker and disturbed other trees. The temporary change of `PropInfo.m_maxRenderDistance` is gone.
+- Decals no longer vanish at low angles close to a large fill: pieces are drawn with a cube mesh copy with huge bounds (Unity culled by the bounds of the unit cube at the piece centre).
+- New logo (assets/icon40.png, icon80.png).
+
 ## 0.24.1
 - Network decorations: the end tangent of each rendered segment points along the travel direction (it was reversed, so every segment overshot its end and stuck out over the corners).
 

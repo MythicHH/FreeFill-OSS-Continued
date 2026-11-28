@@ -251,7 +251,7 @@ namespace FreeFill.Render
 
             if (DecalRenderer.UseSharedMaterial && pieces.Count > 0)
             {
-                Mesh mesh = DecalRenderer.SharedMesh;
+                Mesh mesh = DecalRenderer.DrawMesh;
                 if (mesh == null)
                     return;
 
