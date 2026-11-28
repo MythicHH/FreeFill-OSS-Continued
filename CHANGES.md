@@ -1,3 +1,8 @@
+## 0.24.0
+- Overlay lines (outline, guides, handles) are drawn within +-60 m of their height instead of +-5 m, so they no longer vanish where the terrain is bumpy.
+- Prop and tree decorations use the render distance of the mod settings instead of the asset's own (restored after each draw).
+- The decal is cut out under network decorations on the edge (centre line plus half the network width on both sides), so it no longer projects onto them.
+
 ## 0.23.0
 - Bend dots: a click only starts a curve inside the drawn dot (my hit-test edit had made the nearest dot win from anywhere, which hijacked node creation and everything else).
 - Network decorations: nodes on sharp corners, even divisions in between (curves followed by short segments), only segments rendered (no node pieces: no spikes or flicker), heights never below the ground between nodes.

@@ -430,6 +430,12 @@ namespace FreeFill.Data
             // Smart detection routes around roads and buildings; Override (independent of it)
             // decides whether other fills are covered or cut out.
             pieces = RoutePieces(pieces, GetBounds(region), region.Style);
+
+            // Network decorations along the edge are cut out so the decal does not project onto them.
+            var networkCuts = new List<Vector3[]>();
+            Decorations.AddNetworkCuts(region, networkCuts);
+            if (networkCuts.Count > 0 && pieces.Count > 0)
+                pieces = Subtract(pieces, networkCuts);
             pieces = TrimAgainstWinners(region, pieces);
             return BuildData(outline, pieces, region.Style);
         }

@@ -454,6 +454,43 @@ namespace FreeFill.Data
             return new Vector2(dir.y * side, -dir.x * side);
         }
 
+        /// <summary>
+        /// Quads covering the network decorations of a fill (centre line plus half the width on both sides):
+        /// the decal is cut out there so it does not project onto the networks.
+        /// </summary>
+        public static void AddNetworkCuts(FillRegion r, List<Vector3[]> output)
+        {
+            List<DecorEntry> entries = r.Style.Decors;
+            Vector3[] outline = null;
+            for (int e = 0; e < entries.Count; e++)
+            {
+                DecorEntry entry = entries[e];
+                if (entry.Zone != DecorZone.Edge || entry.Kind != DecorKind.Network || !entry.HasAsset)
+                    continue;
+                NetInfo info = PrefabCollection<NetInfo>.FindLoaded(entry.Name);
+                if (info == null)
+                    continue;
+                if (outline == null)
+                    outline = r.GetOutline();
+                if (outline.Length < 3)
+                    return;
+                List<Placement> nodes = PlaceNetwork(outline, entry);
+                float hw = info.m_halfWidth;
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    Vector3 a = nodes[i].Pos;
+                    Vector3 b = nodes[(i + 1) % nodes.Count].Pos;
+                    float dx = b.x - a.x;
+                    float dz = b.z - a.z;
+                    float len = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (len < 0.1f)
+                        continue;
+                    var n = new Vector3(dz / len * hw, 0f, -dx / len * hw);
+                    output.Add(new[] { a + n, b + n, b - n, a - n });
+                }
+            }
+        }
+
         /// <summary>Positions on a jittered grid inside the fill (networks are not placed inside).</summary>
         private static List<Placement> PlaceInside(Vector3[] outline, DecorEntry entry, List<Vector3[]> obstacles)
         {

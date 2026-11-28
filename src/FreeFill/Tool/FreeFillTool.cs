@@ -2123,7 +2123,7 @@ namespace FreeFill.Tool
             {
                 float ang = i * Mathf.PI * 2f / Segments;
                 Vector3 p = centre + new Vector3(Mathf.Cos(ang) * radius, 0f, Mathf.Sin(ang) * radius);
-                overlay.DrawSegment(cameraInfo, color, new Segment3(prev, p), width, 0f, centre.y - 5f, centre.y + 5f, false, true);
+                overlay.DrawSegment(cameraInfo, color, new Segment3(prev, p), width, 0f, centre.y - OverlayYRange, centre.y + OverlayYRange, false, true);
                 prev = p;
             }
         }
@@ -2133,6 +2133,10 @@ namespace FreeFill.Tool
         /// it is routed around obstacles) and, for the selected fill, the vertices, bend dots, side
         /// handles and the rotate circle.
         /// </summary>
+        // Height range (metres around the start of a line) in which overlay lines are drawn on the terrain: a small
+        // range made lines vanish where the terrain between two points is bumpy.
+        private const float OverlayYRange = 60f;
+
         public override void RenderOverlay(RenderManager.CameraInfo cameraInfo)
         {
             base.RenderOverlay(cameraInfo);
@@ -2146,7 +2150,7 @@ namespace FreeFill.Tool
                     GuideLine gl = SnapHelper.Guides[gi];
                     Color gc = SnapColor(gl.Kind);
                     gc.a = 0.55f;
-                    overlay.DrawSegment(cameraInfo, gc, new Segment3(gl.A, gl.B), LineWidth(gl.A, 1.5f), 0f, gl.A.y - 5f, gl.A.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, gc, new Segment3(gl.A, gl.B), LineWidth(gl.A, 1.5f), 0f, gl.A.y - OverlayYRange, gl.A.y + OverlayYRange, false, true);
                 }
             }
 
@@ -2154,7 +2158,7 @@ namespace FreeFill.Tool
             {
                 Vector3[] cg = SnapHelper.CurveGuide;
                 for (int ci = 0; ci < cg.Length - 1; ci++)
-                    overlay.DrawSegment(cameraInfo, new Color(1f, 0.6f, 0.15f, 0.7f), new Segment3(cg[ci], cg[ci + 1]), LineWidth(cg[ci], 2f), 0f, cg[ci].y - 5f, cg[ci].y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, new Color(1f, 0.6f, 0.15f, 0.7f), new Segment3(cg[ci], cg[ci + 1]), LineWidth(cg[ci], 2f), 0f, cg[ci].y - OverlayYRange, cg[ci].y + OverlayYRange, false, true);
             }
 
             if (cursorValid)
@@ -2164,8 +2168,8 @@ namespace FreeFill.Tool
                 Color dc = cs.Snapped ? SnapColor(cs.Kind) : new Color(1f, 1f, 1f, 0.95f);
                 if (!OwnedAreas.IsAllowed(cursorPos))
                     dc = new Color(1f, 0.2f, 0.2f, 0.95f);
-                overlay.DrawCircle(cameraInfo, new Color(0f, 0f, 0f, 0.55f), cursorPos, dot * 1.5f, cursorPos.y - 5f, cursorPos.y + 5f, false, true);
-                overlay.DrawCircle(cameraInfo, dc, cursorPos, dot, cursorPos.y - 5f, cursorPos.y + 5f, false, true);
+                overlay.DrawCircle(cameraInfo, new Color(0f, 0f, 0f, 0.55f), cursorPos, dot * 1.5f, cursorPos.y - OverlayYRange, cursorPos.y + OverlayYRange, false, true);
+                overlay.DrawCircle(cameraInfo, dc, cursorPos, dot, cursorPos.y - OverlayYRange, cursorPos.y + OverlayYRange, false, true);
                 if (cs.Constraints >= 2)
                     DrawRing(overlay, cameraInfo, dc, cursorPos, dot * 1.4f, LineWidth(cursorPos, 1.5f));
             }
@@ -2177,7 +2181,7 @@ namespace FreeFill.Tool
                 {
                     Vector3 a = PreviewPoints[i];
                     Vector3 b = PreviewPoints[i + 1];
-                    overlay.DrawSegment(cameraInfo, trail, new Segment3(a, b), LineWidth(a, 2f), 0f, a.y - 5f, a.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, trail, new Segment3(a, b), LineWidth(a, 2f), 0f, a.y - OverlayYRange, a.y + OverlayYRange, false, true);
                 }
 
                 if (previewPieces != null)
@@ -2187,7 +2191,7 @@ namespace FreeFill.Tool
                     {
                         Vector3 ra = previewEdges[ei];
                         Vector3 rb = previewEdges[ei + 1];
-                        overlay.DrawSegment(cameraInfo, routed, new Segment3(ra, rb), LineWidth(ra, 2.5f), 0f, ra.y - 5f, ra.y + 5f, false, true);
+                        overlay.DrawSegment(cameraInfo, routed, new Segment3(ra, rb), LineWidth(ra, 2.5f), 0f, ra.y - OverlayYRange, ra.y + OverlayYRange, false, true);
                     }
                 }
 
@@ -2195,13 +2199,13 @@ namespace FreeFill.Tool
                 {
                     Vector3 end = PreviewPoints[PreviewPoints.Count - 1];
                     Vector3 start = pending[0];
-                    overlay.DrawSegment(cameraInfo, new Color(1f, 1f, 1f, 0.25f), new Segment3(end, start), LineWidth(end, 1.5f), 0f, end.y - 5f, end.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, new Color(1f, 1f, 1f, 0.25f), new Segment3(end, start), LineWidth(end, 1.5f), 0f, end.y - OverlayYRange, end.y + OverlayYRange, false, true);
                 }
 
                 foreach (Vector3 p in pending)
                 {
                     float rad = Mathf.Clamp(SnapHelper.WorldPerPixel(p) * 4f, 0.25f, 4f);
-                    overlay.DrawCircle(cameraInfo, new Color(1f, 1f, 1f, 0.9f), p, rad * 2f, p.y - 5f, p.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, new Color(1f, 1f, 1f, 0.9f), p, rad * 2f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                 }
 
                 for (int i = 1; i < pending.Count; i++)
@@ -2210,7 +2214,7 @@ namespace FreeFill.Tool
                         continue;
                     Vector3 mid = FillRegion.MidOfHandle(pending[i - 1], pending[i], pendingHandles[i].Value);
                     float rad = Mathf.Clamp(SnapHelper.WorldPerPixel(mid) * 3.5f, 0.2f, 3f);
-                    overlay.DrawCircle(cameraInfo, new Color(1f, 0.6f, 0.15f, 0.95f), mid, rad * 2f, mid.y - 5f, mid.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, new Color(1f, 0.6f, 0.15f, 0.95f), mid, rad * 2f, mid.y - OverlayYRange, mid.y + OverlayYRange, false, true);
                 }
             }
 
@@ -2222,7 +2226,7 @@ namespace FreeFill.Tool
                     bool snappedCorner = rectSnapKind[i] != SnapKind.None || i == 0;
                     float rad = Mathf.Clamp(SnapHelper.WorldPerPixel(p) * (snappedCorner ? 6f : 4f), 0.3f, 6f);
                     Color c = snappedCorner ? SnapColor(i == 0 ? SnapKind.Vertex : rectSnapKind[i]) : new Color(1f, 1f, 1f, 0.8f);
-                    overlay.DrawCircle(cameraInfo, c, p, rad * 2f, p.y - 5f, p.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, c, p, rad * 2f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                 }
             }
 
@@ -2233,7 +2237,7 @@ namespace FreeFill.Tool
                 {
                     Vector3 a = outline[i];
                     Vector3 b = outline[(i + 1) % outline.Length];
-                    overlay.DrawSegment(cameraInfo, Color.cyan, new Segment3(a, b), LineWidth(a, 2f), 0f, a.y - 5f, a.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, Color.cyan, new Segment3(a, b), LineWidth(a, 2f), 0f, a.y - OverlayYRange, a.y + OverlayYRange, false, true);
                 }
 
                 for (int i = 0; i < selected.Points.Count; i++)
@@ -2241,7 +2245,7 @@ namespace FreeFill.Tool
                     Vector3 p = selected.Points[i];
                     float rad = Mathf.Clamp(SnapHelper.WorldPerPixel(p) * 5f, 0.3f, 5f);
                     Color c = i == dragVertex ? Color.yellow : Color.white;
-                    overlay.DrawCircle(cameraInfo, c, p, rad * 2f, p.y - 5f, p.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, c, p, rad * 2f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                 }
 
                 // Rotate circle: a large circle in the centre; the texture axes and the marker on it show the
@@ -2260,7 +2264,7 @@ namespace FreeFill.Tool
                     float inner = ringRadius * (tick % 6 == 0 ? 0.78f : 0.9f);
                     Vector3 t0 = centre + new Vector3(Mathf.Cos(ta), 0f, Mathf.Sin(ta)) * inner;
                     Vector3 t1 = centre + new Vector3(Mathf.Cos(ta), 0f, Mathf.Sin(ta)) * ringRadius;
-                    overlay.DrawSegment(cameraInfo, new Color(rotColor.r, rotColor.g, rotColor.b, 0.6f), new Segment3(t0, t1), LineWidth(centre, 1.2f), 0f, centre.y - 5f, centre.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, new Color(rotColor.r, rotColor.g, rotColor.b, 0.6f), new Segment3(t0, t1), LineWidth(centre, 1.2f), 0f, centre.y - OverlayYRange, centre.y + OverlayYRange, false, true);
                 }
                 // Four half lines from the centre: red = texture X (+ and -), blue = texture Z.
                 for (int hl = 0; hl < 4; hl++)
@@ -2271,11 +2275,11 @@ namespace FreeFill.Tool
                     bool active = axisDragging && axisIndex == axisNo && Mathf.Approximately(axisSign, sgn);
                     Color col = active ? Color.yellow
                         : (axisNo == 0 ? new Color(1f, 0.3f, 0.3f, 0.95f) : new Color(0.35f, 0.55f, 1f, 0.95f));
-                    overlay.DrawSegment(cameraInfo, col, new Segment3(centre, centre + dirW * ringRadius), LineWidth(centre, 3f), 0f, centre.y - 5f, centre.y + 5f, false, true);
+                    overlay.DrawSegment(cameraInfo, col, new Segment3(centre, centre + dirW * ringRadius), LineWidth(centre, 3f), 0f, centre.y - OverlayYRange, centre.y + OverlayYRange, false, true);
                 }
                 Vector3 marker = centre + axisU * ringRadius;
                 float markerRad = Mathf.Clamp(SnapHelper.WorldPerPixel(centre) * 6f, 0.3f, 5f);
-                overlay.DrawCircle(cameraInfo, rotColor, marker, markerRad * 2f, marker.y - 5f, marker.y + 5f, false, true);
+                overlay.DrawCircle(cameraInfo, rotColor, marker, markerRad * 2f, marker.y - OverlayYRange, marker.y + OverlayYRange, false, true);
 
                 // Side handles: small rectangles lying along their side.
                 for (int sh = 0; sh < selected.Points.Count; sh++)
@@ -2296,9 +2300,9 @@ namespace FreeFill.Tool
                     float halfLen = wpp * 16f;
                     float thick = Mathf.Max(wpp * 12f, 0.2f);
                     overlay.DrawSegment(cameraInfo, new Color(0f, 0f, 0f, 0.75f), new Segment3(sideWorld - along * (halfLen + wpp * 2f), sideWorld + along * (halfLen + wpp * 2f)),
-                        thick + wpp * 4f, 0f, sideWorld.y - 5f, sideWorld.y + 5f, false, true);
+                        thick + wpp * 4f, 0f, sideWorld.y - OverlayYRange, sideWorld.y + OverlayYRange, false, true);
                     overlay.DrawSegment(cameraInfo, sideColor, new Segment3(sideWorld - along * halfLen, sideWorld + along * halfLen),
-                        thick, 0f, sideWorld.y - 5f, sideWorld.y + 5f, false, true);
+                        thick, 0f, sideWorld.y - OverlayYRange, sideWorld.y + OverlayYRange, false, true);
                 }
 
                 selected.EnsureHandles();
@@ -2312,7 +2316,7 @@ namespace FreeFill.Tool
                     float rad = SnapHelper.WorldPerPixel(mid) * BendDotPixels(Camera.main, ea, eb, curved);
                     Color c = (bendingEdge && i == bendEdge) ? Color.yellow
                         : (curved ? new Color(0.75f, 0.55f, 1f, 0.95f) : new Color(1f, 1f, 1f, 0.5f));
-                    overlay.DrawCircle(cameraInfo, c, mid, rad * 2f, mid.y - 5f, mid.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, c, mid, rad * 2f, mid.y - OverlayYRange, mid.y + OverlayYRange, false, true);
                 }
             }
 
@@ -2327,13 +2331,13 @@ namespace FreeFill.Tool
                     Vector3 dir3 = new Vector3(snap.Dir.x, 0f, snap.Dir.y);
                     float wp = SnapHelper.WorldPerPixel(p);
                     overlay.DrawSegment(cameraInfo, new Color(0f, 0f, 0f, 0.75f), new Segment3(p - dir3 * (wp * 16f), p + dir3 * (wp * 16f)),
-                        Mathf.Max(wp * 16f, 0.2f), 0f, p.y - 5f, p.y + 5f, false, true);
+                        Mathf.Max(wp * 16f, 0.2f), 0f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                     overlay.DrawSegment(cameraInfo, new Color(1f, 0.5f, 0.05f, 1f), new Segment3(p - dir3 * (wp * 13f), p + dir3 * (wp * 13f)),
-                        Mathf.Max(wp * 12f, 0.16f), 0f, p.y - 5f, p.y + 5f, false, true);
+                        Mathf.Max(wp * 12f, 0.16f), 0f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                 }
                 else
                 {
-                    overlay.DrawCircle(cameraInfo, SnapColor(snap.Kind), p, rad * 2f, p.y - 5f, p.y + 5f, false, true);
+                    overlay.DrawCircle(cameraInfo, SnapColor(snap.Kind), p, rad * 2f, p.y - OverlayYRange, p.y + OverlayYRange, false, true);
                 }
             }
         }
