@@ -1,3 +1,8 @@
+## 0.25.3 (audit)
+- Removed my own workarounds: the catch-all around `SnapHelper.Snap`, the catch-alls around decoration building and rendering (errors now surface through the per-region handler with a stack trace), and the reflection hack for the options layout (the shortened labels remain the fix for the clipping).
+- Removed pointless try/catch around `Input.GetKey` (Ctrl/Shift).
+- Network decorations use the render distance of the mod settings instead of a hard-coded 200 m.
+
 ## 0.25.2
 - Build fixes: `CheckFlags` takes `NetSegment.Flags2` too; the options helper panel is found by reflection (no `UIHelper` type needed).
 

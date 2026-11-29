@@ -18,7 +18,6 @@ namespace FreeFill.Data
         private const int MaxNetworkNodes = 300;
 
         private static bool limitLogged;
-        private static bool renderErrorLogged;
 
         private struct Placement
         {
@@ -57,42 +56,26 @@ namespace FreeFill.Data
             {
                 r.DecorBuiltAt = Time.unscaledTime;
                 r.DecorSig = sig;
-                try
-                {
-                    r.DecorPlaced = Build(r);
-                }
-                catch (System.Exception e)
-                {
-                    Log.Exception(e);
-                    r.DecorPlaced = new Placed[0];
-                }
+                r.DecorPlaced = Build(r);
             }
 
             Placed[] all = r.DecorPlaced;
             if (all == null)
                 return;
             for (int k = 0; k < all.Length; k++)
-            {
-                try
-                {
-                    RenderOne(cameraInfo, all[k]);
-                }
-                catch (System.Exception e)
-                {
-                    // Decorations must never take the decal itself down with them.
-                    if (!renderErrorLogged)
-                    {
-                        renderErrorLogged = true;
-                        Log.Warning("rendering a decoration failed: " + e);
-                    }
-                }
-            }
+                RenderOne(cameraInfo, all[k]);
+        }
+
+        /// <summary>The render distance of the mod settings, squared (0 = unlimited).</summary>
+        private static float RenderDistanceSqr()
+        {
+            float d = ModSettings.RenderDistance.value > 0 ? ModSettings.RenderDistance.value : 1e9f;
+            return d * d;
         }
 
         private static void RenderOne(RenderManager.CameraInfo cameraInfo, Placed d)
         {
-            float maxDist = ModSettings.RenderDistance.value > 0 ? ModSettings.RenderDistance.value : 1e9f;
-            float maxSqr = maxDist * maxDist;
+            float maxDist = Mathf.Sqrt(RenderDistanceSqr());
 
             // Props and trees are only drawn as full meshes, within the LOD switch distance of the asset (and the mod
             // distance). The game's LOD batches belong to real objects: queueing virtual instances there made some props
@@ -169,7 +152,7 @@ namespace FreeFill.Data
                     continue;
 
                 Vector3 mid = (a + b) * 0.5f;
-                if (cameraInfo != null && !cameraInfo.CheckRenderDistance(mid, 200f))
+                if (cameraInfo != null && (mid - cameraInfo.m_position).sqrMagnitude > RenderDistanceSqr())
                     continue;
 
                 // Straight sides: the control points lie on the line between the corners.

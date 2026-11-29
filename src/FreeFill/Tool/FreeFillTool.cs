@@ -1372,14 +1372,7 @@ namespace FreeFill.Tool
         /// <summary>True while Shift is held.</summary>
         private static bool ShiftHeld()
         {
-            try
-            {
-                return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            }
-            catch
-            {
-                return false;
-            }
+            return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         }
 
         /// <summary>Adds a point to the polygon being drawn.</summary>

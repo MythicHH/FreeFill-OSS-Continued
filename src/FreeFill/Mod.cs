@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill OSS Continued";
-        public const string ModVersion = "0.25.2";
+        public const string ModVersion = "0.25.3";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => ModName + " " + ModVersion;
@@ -93,8 +93,6 @@ namespace FreeFill
                 ModSettings.ClickToEdit.value,
                 (bool v) => ModSettings.ClickToEdit.value = v);
 
-            FixOptionsLayout(group);
-
             UIHelperBase maint = helper.AddGroup(L.Get("opt_maint"));
             maint.AddButton(L.Get("btn_test"), FreeFillModController.TestRegion);
             maint.AddButton(L.Get("btn_import"), () => Persistence.RecoveryImport.ImportLatest());
@@ -117,59 +115,6 @@ namespace FreeFill
                         clearBtn.text = L.Get("btn_clear");
                 }
             }) as ColossalFramework.UI.UIButton;
-            FixOptionsLayout(maint);
-        }
-
-        /// <summary>
-        /// Keeps the controls of an options group from overlapping vertically: wrapped checkbox labels get the
-        /// height they need, every control a minimum height, and the stack some space between its items.
-        /// </summary>
-        private static void FixOptionsLayout(UIHelperBase helper)
-        {
-            try
-            {
-                // The helper's panel is its "self" (looked up by reflection: the helper type is not always visible to the compiler).
-                object self = null;
-                System.Reflection.PropertyInfo prop = helper.GetType().GetProperty("self");
-                if (prop != null)
-                    self = prop.GetValue(helper, null);
-                else
-                {
-                    System.Reflection.FieldInfo field = helper.GetType().GetField("self");
-                    if (field != null)
-                        self = field.GetValue(helper);
-                }
-                var panel = self as ColossalFramework.UI.UIPanel;
-                if (panel == null)
-                    return;
-
-                panel.autoLayoutPadding = new UnityEngine.RectOffset(0, 0, 0, 10);
-                for (int i = 0; i < panel.components.Count; i++)
-                {
-                    ColossalFramework.UI.UIComponent c = panel.components[i];
-                    var box = c as ColossalFramework.UI.UICheckBox;
-                    if (box != null)
-                    {
-                        if (box.label != null)
-                        {
-                            box.label.wordWrap = true;
-                            box.label.autoHeight = true;
-                            box.label.width = Mathf.Max(100f, panel.width - 60f);
-                            box.height = Mathf.Max(box.height, box.label.height + 6f);
-                        }
-                        continue;
-                    }
-                    if (c is ColossalFramework.UI.UIButton)
-                        c.height = Mathf.Max(c.height, 36f);
-                    else if (c is ColossalFramework.UI.UIPanel)
-                        c.height = Mathf.Max(c.height, 62f);
-                }
-                panel.PerformLayout();
-            }
-            catch (System.Exception e)
-            {
-                Log.Warning("options layout fix failed: " + e.Message);
-            }
         }
     }
 }

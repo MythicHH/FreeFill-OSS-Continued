@@ -172,14 +172,7 @@ namespace FreeFill.Tool
         /// <summary>True while Ctrl is held.</summary>
         public static bool CtrlHeld()
         {
-            try
-            {
-                return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-            }
-            catch
-            {
-                return false;
-            }
+            return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
         }
 
         /// <summary>Pick radius converted to metres at the given position.</summary>
@@ -317,28 +310,6 @@ namespace FreeFill.Tool
         /// the previous edge (for the soft parallel and perpendicular guides).
         /// </summary>
         public static SnapResult Snap(Vector3 candidate, List<Vector3> draft, FillRegion ignoreRegion, int ignoreVertex,
-            List<Vector3> angleRefs, Vector2? softDir)
-        {
-            try
-            {
-                return SnapInternal(candidate, draft, ignoreRegion, ignoreVertex, angleRefs, softDir);
-            }
-            catch (System.Exception e)
-            {
-                // A failure while snapping must never stop the tool from handling clicks and keys.
-                if (!snapErrorLogged)
-                {
-                    snapErrorLogged = true;
-                    Log.Warning("snapping failed: " + e);
-                }
-                Last = new SnapResult { Position = candidate, Kind = SnapKind.None };
-                return Last;
-            }
-        }
-
-        private static bool snapErrorLogged;
-
-        private static SnapResult SnapInternal(Vector3 candidate, List<Vector3> draft, FillRegion ignoreRegion, int ignoreVertex,
             List<Vector3> angleRefs, Vector2? softDir)
         {
             var res = new SnapResult { Position = candidate, Kind = SnapKind.None };
