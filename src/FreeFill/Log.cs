@@ -10,7 +10,12 @@ namespace FreeFill
         private const string Prefix = "[FreeFill] ";
 
         /// <summary>Writes an informational line.</summary>
-        public static void Message(string msg) => Debug.Log(Prefix + msg);
+        public static void Message(string msg)
+        {
+            // Informational lines only with "Enable debug logging" (off by default); warnings and errors always.
+            if (ModSettings.DebugLogging.value)
+                Debug.Log(Prefix + msg);
+        }
 
         /// <summary>Writes a warning.</summary>
         public static void Warning(string msg) => Debug.LogWarning(Prefix + msg);

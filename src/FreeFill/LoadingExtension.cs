@@ -26,7 +26,7 @@ namespace FreeFill
             if (!FreeFillPatcher.Patch())
             {
                 throw new Exception(
-                    "FreeFill requires CitiesHarmony (Steam Workshop 2040656402) to run. " +
+                    "FreeFill OSS Continued requires CitiesHarmony (Steam Workshop 2040656402) to run. " +
                     "Subscribe to it and enable it in Content Manager, then load again.");
             }
 

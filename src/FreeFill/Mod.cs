@@ -13,11 +13,11 @@ namespace FreeFill
     public class FreeFillMod : IUserMod
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
-        public const string ModName = "FreeFill";
-        public const string ModVersion = "0.24.2";
+        public const string ModName = "FreeFill OSS Continued";
+        public const string ModVersion = "0.25.0";
 
         /// <summary>Name shown in the content manager.</summary>
-        public string Name => "FreeFill " + L.Get("mod_name") + " " + ModVersion;
+        public string Name => ModName + " " + ModVersion;
 
         /// <summary>Description shown in the content manager.</summary>
         public string Description => L.Get("mod_desc");
@@ -29,8 +29,8 @@ namespace FreeFill
             {
                 SubscriptionPrompt.ShowOnce();
                 throw new Exception(
-                    "FreeFill requires CitiesHarmony (Steam Workshop 2040656402). " +
-                    "Subscribe to and enable CitiesHarmony first, then enable FreeFill again.");
+                    "FreeFill OSS Continued requires CitiesHarmony (Steam Workshop 2040656402). " +
+                    "Subscribe to and enable CitiesHarmony first, then enable FreeFill OSS Continued again.");
             }
             HarmonyHelper.DoOnHarmonyReady(() => FreeFillPatcher.Patch());
         }

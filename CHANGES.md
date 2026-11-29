@@ -1,3 +1,10 @@
+## 0.25.0
+- Guidelines (edge extensions, parallel/perpendicular guides) only capture the cursor within 5 px (0.25-2.5 m); the sticky range is 1.25x.
+- A fill can have no decal: the decal browser has a "No decal" row at the top; only decorations are drawn then.
+- The name is "FreeFill OSS Continued" in the content manager, panel title, UUI button, options and messages.
+- Informational log lines only appear with "Debug logging" (off by default).
+- Shorter option labels so they no longer overlap in the pause menu options.
+
 ## 0.24.2
 - Random spacing off greys out the random amount slider.
 - Prop and tree decorations are drawn as full meshes only, within the asset's LOD switch distance (and the mod render distance). Virtual instances in the game's LOD batches made some props throw `ArgumentNullException` in `PropInstance.RenderLod` every frame, made tree LODs flicker and disturbed other trees. The temporary change of `PropInfo.m_maxRenderDistance` is gone.

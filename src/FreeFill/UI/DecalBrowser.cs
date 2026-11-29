@@ -79,6 +79,28 @@ namespace FreeFill.UI
 
             int shown = 0;
             bool more = false;
+
+            // First row: no decal at all (only decorations).
+            string noneText = L.Get("no_decal");
+            if (filter.Length == 0 || noneText.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                UIButton none = list.AddUIComponent<UIButton>();
+                none.atlas = UiAtlas.Game;
+                none.size = new Vector2(rowWidth, 36f);
+                none.normalBgSprite = current != null && current.Length == 0 ? "ButtonMenuFocused" : "ButtonMenu";
+                none.hoveredBgSprite = "ButtonMenuHovered";
+                none.pressedBgSprite = "ButtonMenuPressed";
+                none.text = noneText;
+                none.textScale = 0.75f;
+                none.textHorizontalAlignment = UIHorizontalAlignment.Left;
+                none.textPadding = new RectOffset(12, 4, 0, 0);
+                none.eventClick += (c, p) =>
+                {
+                    owner.PickDecal(string.Empty);
+                    Hide();
+                };
+            }
+
             List<PropInfo> assets = Sorted();
             for (int i = 0; i < assets.Count; i++)
             {

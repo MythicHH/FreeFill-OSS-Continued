@@ -60,9 +60,9 @@ namespace FreeFill.UI
 
                 object result = register.Invoke(null, new object[]
                 {
-                    "FreeFill",
-                    "FreeFill",
-                    "FreeFill " + L.Get("mod_name") + " (F5)",
+                    FreeFillMod.ModName,
+                    FreeFillMod.ModName,
+                    FreeFillMod.ModName + " (F5)",
                     tool,
                     icon,
                     hotkeys,

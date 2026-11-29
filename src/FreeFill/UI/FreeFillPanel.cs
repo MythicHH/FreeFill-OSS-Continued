@@ -163,7 +163,7 @@ namespace FreeFill.UI
             handle.target = root;
             dragHandle = handle;
 
-            UILabel title = AddLabel(root, "FreeFill " + FreeFillMod.ModVersion, Pad + 2f, 10f, 0.9f);
+            UILabel title = AddLabel(root, FreeFillMod.ModName + " " + FreeFillMod.ModVersion, Pad + 2f, 10f, 0.8f);
             title.textColor = new Color32(255, 255, 255, 255);
 
             closeBtn = new IconButton(root, "close", L.Get("tt_close"), 28f, () => FreeFillTool.ToggleActive());

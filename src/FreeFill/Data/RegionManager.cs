@@ -313,7 +313,9 @@ namespace FreeFill.Data
                         }
                     }
 
-                    region.CachedData.Render();
+                    // No decal selected: only the decorations are drawn.
+                    if (!string.IsNullOrEmpty(region.Style.DecalName))
+                        region.CachedData.Render();
                     Decorations.Render(cameraInfo, region);
                     rendered++;
                 }

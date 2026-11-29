@@ -239,8 +239,14 @@ namespace FreeFill.Tool
         private static float roadCapture = 1f;
         private static int nextGroup;
 
-        // Guidelines (extensions of edges) only capture the cursor this close, as a fraction of the pick radius.
-        private const float GuideCapture = 0.45f;
+        // Guidelines (extensions of edges, parallel and perpendicular guides) only capture the cursor this close (pixels).
+        private const float GuidePixels = 5f;
+
+        /// <summary>How close (metres) the cursor must be to a guideline to snap to it: a few pixels, never more than a few metres.</summary>
+        private static float GuideReach()
+        {
+            return Mathf.Clamp(WorldPerPixel(cand) * GuidePixels, 0.25f, 2.5f);
+        }
 
         /// <summary>Starts a query: forgets all targets.</summary>
         private static void BeginQuery(Vector3 candidate, float radius)
@@ -280,7 +286,7 @@ namespace FreeFill.Tool
 
             // A guide the cursor was snapped to stays captured while the cursor remains near it.
             bool sticky = weak && !line && stickyOn && Sq2D(a, stickyA) < 0.01f && Sq2D(b, stickyB) < 0.01f;
-            float useReach = sticky ? reach * 1.4f : reach;
+            float useReach = sticky ? reach * 1.25f : reach;
             if (d2 > useReach * useReach)
                 return;
             Seg s = new Seg();
@@ -299,7 +305,7 @@ namespace FreeFill.Tool
 
         private static void AddSeg(Vector3 a, Vector3 b, SnapKind kind, int group, bool weak = false)
         {
-            AddSeg(a, b, kind, group, weak, false, false, weak ? candR * GuideCapture : (kind == SnapKind.Road ? candR * roadCapture : candR));
+            AddSeg(a, b, kind, group, weak, false, false, weak ? GuideReach() : (kind == SnapKind.Road ? candR * roadCapture : candR));
         }
 
         // ------------------------------------------------------------------ snapping
@@ -430,7 +436,7 @@ namespace FreeFill.Tool
             float len = Mathf.Sqrt(dx * dx + dz * dz);
             if (len < 0.5f)
                 return;
-            float reach = Mathf.Max(0.2f, len * Mathf.Tan(SoftAngleTolerance * Mathf.Deg2Rad));
+            float reach = Mathf.Clamp(len * Mathf.Tan(SoftAngleTolerance * Mathf.Deg2Rad), 0.2f, GuideReach());
             AddSeg(o, new Vector3(o.x + d.x, o.y, o.z + d.y), SnapKind.Angle, nextGroup++, true, true, false, reach);
             AddSeg(o, new Vector3(o.x - d.y, o.y, o.z + d.x), SnapKind.Angle, nextGroup++, true, true, false, reach);
         }
@@ -446,7 +452,7 @@ namespace FreeFill.Tool
             float len = Mathf.Sqrt(dx * dx + dz * dz);
             if (len < 0.5f)
                 return;
-            float reach = Mathf.Max(0.2f, len * Mathf.Tan(SoftAngleTolerance * Mathf.Deg2Rad));
+            float reach = Mathf.Clamp(len * Mathf.Tan(SoftAngleTolerance * Mathf.Deg2Rad), 0.2f, GuideReach());
             if (dx * d.x + dz * d.y > 0f)
                 AddSeg(origin, new Vector3(origin.x + d.x, origin.y, origin.z + d.y), SnapKind.Angle, nextGroup++, true, true, false, reach);
             AddSeg(origin, new Vector3(origin.x - d.y, origin.y, origin.z + d.x), SnapKind.Angle, nextGroup++, true, true, false, reach);
