@@ -189,7 +189,7 @@ namespace FreeFill.Data
                     // Parts that need segment flags (stop lines, crossings, bends, ...) are the perpendicular
                     // rectangles that appeared at every joint: only the plain parts are drawn.
                     bool turnAround;
-                    if (!seg.CheckFlags(NetSegment.Flags.None, out turnAround) || turnAround)
+                    if (!seg.CheckFlags(NetSegment.Flags.None, NetSegment.Flags2.None, out turnAround) || turnAround)
                         continue;
 
                     nm.m_materialBlock.Clear();

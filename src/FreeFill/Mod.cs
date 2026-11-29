@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill OSS Continued";
-        public const string ModVersion = "0.25.1";
+        public const string ModVersion = "0.25.2";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => ModName + " " + ModVersion;
@@ -128,8 +128,18 @@ namespace FreeFill
         {
             try
             {
-                var ui = helper as ColossalFramework.UI.UIHelper;
-                var panel = ui != null ? ui.self as ColossalFramework.UI.UIPanel : null;
+                // The helper's panel is its "self" (looked up by reflection: the helper type is not always visible to the compiler).
+                object self = null;
+                System.Reflection.PropertyInfo prop = helper.GetType().GetProperty("self");
+                if (prop != null)
+                    self = prop.GetValue(helper, null);
+                else
+                {
+                    System.Reflection.FieldInfo field = helper.GetType().GetField("self");
+                    if (field != null)
+                        self = field.GetValue(helper);
+                }
+                var panel = self as ColossalFramework.UI.UIPanel;
                 if (panel == null)
                     return;
 
