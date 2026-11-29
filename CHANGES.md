@@ -1,3 +1,7 @@
+## 0.25.1
+- Network decorations: mitred ribbon (neighbouring segments share their corner points, so no overlap or gap at the corners of a fill) and only the plain segment parts are drawn (`NetInfo.Segment.CheckFlags` with no flags): flag-dependent parts were the perpendicular rectangles at every joint.
+- Pause menu options (not the in-game panel): checkbox labels wrap with their real height, controls have minimum heights and 10 px between them, so they no longer clip into each other.
+
 ## 0.25.0
 - Guidelines (edge extensions, parallel/perpendicular guides) only capture the cursor within 5 px (0.25-2.5 m); the sticky range is 1.25x.
 - A fill can have no decal: the decal browser has a "No decal" row at the top; only decorations are drawn then.
