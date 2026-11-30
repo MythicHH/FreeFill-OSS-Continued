@@ -50,7 +50,11 @@ namespace FreeFill.UI
             }
 
             search = UiFactory.AddTextField(popup, 8f, 74f, PopupWidth - 16f, 30f);
-            search.eventTextChanged += (c, t) => Rebuild();
+            search.eventTextChanged += (c, t) =>
+            {
+                ModSettings.LastDecorSearch = t ?? string.Empty;
+                Rebuild();
+            };
             list = UiFactory.AddScrollList(popup, 8f, 112f, PopupWidth - 16f, PopupHeight - 120f);
         }
 
@@ -69,7 +73,7 @@ namespace FreeFill.UI
             else if (zone == DecorZone.Fill && kind == DecorKind.Network)
                 kind = DecorKind.Prop;
             tabs[2].isVisible = zone == DecorZone.Edge;
-            search.text = string.Empty;
+            search.text = ModSettings.RememberSearch.value ? ModSettings.LastDecorSearch : string.Empty;
             owner.PlacePopup(popup);
             popup.isVisible = true;
             popup.BringToFront();

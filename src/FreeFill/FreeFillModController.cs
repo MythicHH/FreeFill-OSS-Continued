@@ -68,6 +68,9 @@ namespace FreeFill
             try
             {
                 FreeFillPanel.Create();
+
+                // Created now, disabled: the first opening then only has to enable it.
+                FreeFillTool.EnsureCreated();
             }
             catch (Exception e)
             {

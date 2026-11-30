@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill OSS Continued";
-        public const string ModVersion = "0.25.4";
+        public const string ModVersion = "0.26.0";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => ModName + " " + ModVersion;
@@ -88,6 +88,10 @@ namespace FreeFill
                 L.Get("opt_tiles"),
                 ModSettings.RespectOwnedTiles.value,
                 (bool v) => ModSettings.RespectOwnedTiles.value = v);
+            group.AddCheckbox(
+                L.Get("opt_remember_search"),
+                ModSettings.RememberSearch.value,
+                (bool v) => ModSettings.RememberSearch.value = v);
             group.AddCheckbox(
                 L.Get("auto_open"),
                 ModSettings.AutoOpenOnDecal.value,

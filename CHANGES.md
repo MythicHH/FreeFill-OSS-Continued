@@ -1,3 +1,9 @@
+## 0.26.0
+- The decal and decoration pickers remember their search text while the game runs (option "Remember searches", on by default, applies to both).
+- Owned tiles: the toggles of 81 Tiles 2 and Network Anarchy are also read when they are stored as the game's SavedBool settings (most mods do), with a wider name match ("build outside / anywhere / unowned"). The names found are logged with debug logging on.
+- "Auto-open on decal select" is off by default.
+- Faster opening: the tool component and the decoration controls are created when the panel is built, `IsActive()` no longer looks up the component every call, and the per-frame string allocations of the decoration section are gone.
+
 ## 0.25.4
 - Pause menu options: the render distance and max regions sliders show their exact value to the right of the slider.
 

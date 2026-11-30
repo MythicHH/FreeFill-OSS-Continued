@@ -27,7 +27,11 @@ namespace FreeFill.UI
             this.owner = owner;
             popup = UiFactory.CreatePopup(L.Get("sec_decal"), PopupWidth, PopupHeight, Hide);
             search = UiFactory.AddTextField(popup, 8f, 40f, PopupWidth - 16f, 30f);
-            search.eventTextChanged += (c, t) => Rebuild();
+            search.eventTextChanged += (c, t) =>
+            {
+                ModSettings.LastDecalSearch = t ?? string.Empty;
+                Rebuild();
+            };
             list = UiFactory.AddScrollList(popup, 8f, 78f, PopupWidth - 16f, PopupHeight - 86f);
         }
 
@@ -38,7 +42,7 @@ namespace FreeFill.UI
                 Hide();
                 return;
             }
-            search.text = string.Empty;
+            search.text = ModSettings.RememberSearch.value ? ModSettings.LastDecalSearch : string.Empty;
             owner.PlacePopup(popup);
             popup.isVisible = true;
             popup.BringToFront();

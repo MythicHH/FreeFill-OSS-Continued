@@ -60,7 +60,14 @@ namespace FreeFill
         public static readonly SavedBool ClickToEdit = new SavedBool("ClickToEdit", SettingsFile, true, true);
 
         // Open the panel automatically when a decal is picked in the prop tool.
-        public static readonly SavedBool AutoOpenOnDecal = new SavedBool("AutoOpenOnDecal", SettingsFile, true, true);
+        public static readonly SavedBool AutoOpenOnDecal = new SavedBool("AutoOpenOnDecal", SettingsFile, false, true);
+
+        // Keep the text typed into the search fields of the pickers when they are closed (decal and decoration pickers).
+        public static readonly SavedBool RememberSearch = new SavedBool("RememberSearch", SettingsFile, true, true);
+
+        // The last search texts (kept while the game runs).
+        public static string LastDecalSearch = string.Empty;
+        public static string LastDecorSearch = string.Empty;
 
         static ModSettings()
         {

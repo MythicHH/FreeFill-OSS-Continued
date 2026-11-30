@@ -22,7 +22,7 @@ namespace FreeFill.Data
         private static bool loggedTiles;
 
         private static readonly Regex TilesNames = new Regex(
-            "unlock.*all|all.*unlock|outside|anywhere|everywhere|ignore.*(tile|area|owned)|unlimited|buildany",
+            "unlock.*all|all.*unlock|outside|anywhere|everywhere|ignore.*(tile|area|owned)|unlimited|buildany|unowned|notowned|allow.*build|build.*(any|outside)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly string[] AnarchyNames =
@@ -104,6 +104,18 @@ namespace FreeFill.Data
             }
         }
 
+        /// <summary>True for bool members and for the game's SavedBool settings (most mods keep their options as SavedBool).</summary>
+        private static bool IsBoolLike(Type t)
+        {
+            return t == typeof(bool) || t == typeof(SavedBool);
+        }
+
+        private static bool ToBool(object raw)
+        {
+            SavedBool saved = raw as SavedBool;
+            return saved != null ? saved.value : (bool)raw;
+        }
+
         /// <summary>Reads a bool from a static field or property; returns false when it is missing or not a bool.</summary>
         private static bool TryReadStatic(Type type, string name, out bool value)
         {
@@ -112,15 +124,15 @@ namespace FreeFill.Data
             try
             {
                 FieldInfo f = type.GetField(name, flags);
-                if (f != null && f.FieldType == typeof(bool))
+                if (f != null && IsBoolLike(f.FieldType))
                 {
-                    value = (bool)f.GetValue(null);
+                    value = ToBool(f.GetValue(null));
                     return true;
                 }
                 PropertyInfo p = type.GetProperty(name, flags);
-                if (p != null && p.PropertyType == typeof(bool) && p.GetIndexParameters().Length == 0 && p.CanRead)
+                if (p != null && IsBoolLike(p.PropertyType) && p.GetIndexParameters().Length == 0 && p.CanRead)
                 {
-                    value = (bool)p.GetValue(null, null);
+                    value = ToBool(p.GetValue(null, null));
                     return true;
                 }
             }
@@ -150,15 +162,15 @@ namespace FreeFill.Data
                 if (inst == null)
                     return false;
                 FieldInfo f = type.GetField(name, flags);
-                if (f != null && !f.IsStatic && f.FieldType == typeof(bool))
+                if (f != null && !f.IsStatic && IsBoolLike(f.FieldType))
                 {
-                    value = (bool)f.GetValue(inst);
+                    value = ToBool(f.GetValue(inst));
                     return true;
                 }
                 PropertyInfo p = type.GetProperty(name, flags);
-                if (p != null && p.PropertyType == typeof(bool) && p.GetIndexParameters().Length == 0 && p.CanRead)
+                if (p != null && IsBoolLike(p.PropertyType) && p.GetIndexParameters().Length == 0 && p.CanRead)
                 {
-                    value = (bool)p.GetValue(inst, null);
+                    value = ToBool(p.GetValue(inst, null));
                     return true;
                 }
             }
@@ -226,7 +238,7 @@ namespace FreeFill.Data
                     for (int i = 0; i < fields.Length; i++)
                     {
                         bool v;
-                        if (fields[i].FieldType == typeof(bool) && TilesNames.IsMatch(fields[i].Name) && TryReadStatic(t, fields[i].Name, out v))
+                        if (IsBoolLike(fields[i].FieldType) && TilesNames.IsMatch(fields[i].Name) && TryReadStatic(t, fields[i].Name, out v))
                         {
                             seen.Append(t.Name).Append('.').Append(fields[i].Name).Append('=').Append(v).Append(' ');
                             any |= v;
@@ -235,7 +247,7 @@ namespace FreeFill.Data
                     for (int i = 0; i < props.Length; i++)
                     {
                         bool v;
-                        if (props[i].PropertyType == typeof(bool) && TilesNames.IsMatch(props[i].Name) && TryReadStatic(t, props[i].Name, out v))
+                        if (IsBoolLike(props[i].PropertyType) && TilesNames.IsMatch(props[i].Name) && TryReadStatic(t, props[i].Name, out v))
                         {
                             seen.Append(t.Name).Append('.').Append(props[i].Name).Append('=').Append(v).Append(' ');
                             any |= v;

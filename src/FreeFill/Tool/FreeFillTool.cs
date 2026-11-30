@@ -162,9 +162,14 @@ namespace FreeFill.Tool
             ToolController controller = ToolsModifierControl.toolController;
             if (controller == null)
                 return false;
-            FreeFillTool tool = controller.gameObject.GetComponent<FreeFillTool>();
-            return tool != null && tool.enabled && controller.CurrentTool == tool;
+            // Looked up once: this is asked several times every frame.
+            if (toolComponent == null)
+                toolComponent = controller.gameObject.GetComponent<FreeFillTool>();
+            return toolComponent != null && toolComponent.enabled && controller.CurrentTool == toolComponent;
         }
+
+        // The tool component of the tool controller.
+        private static FreeFillTool toolComponent;
 
         /// <summary>Activates the tool or returns to the default tool.</summary>
         public static void ToggleActive()
@@ -215,6 +220,7 @@ namespace FreeFill.Tool
                 if (current != null && controller.CurrentTool != current)
                     controller.CurrentTool = current;
             }
+            toolComponent = tool;
             return tool;
         }
 

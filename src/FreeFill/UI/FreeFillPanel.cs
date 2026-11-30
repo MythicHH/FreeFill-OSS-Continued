@@ -91,7 +91,9 @@ namespace FreeFill.UI
             public UILabel Label;
             public IconButton Remove;
             public SliderRow Gap, Mid, Jitter, Angle;
-            public string Shown;
+            public bool ShownSet;
+            public DecorKind ShownKind;
+            public string ShownName;
         }
 
         private DecorZone decorZone = DecorZone.Edge;
@@ -99,7 +101,7 @@ namespace FreeFill.UI
         private Section decorSection;
         private UIButton zoneEdgeBtn, zoneFillBtn;
         private readonly System.Collections.Generic.List<EntryUI> entryUIs = new System.Collections.Generic.List<EntryUI>();
-        private string decorLayoutKey;
+        private int decorLayoutHash;
         private DecorBrowser decorBrowser;
 
         // Scrolling of the right pane.
@@ -131,6 +133,9 @@ namespace FreeFill.UI
                 return;
             var panel = new FreeFillPanel();
             panel.Build();
+
+            // The decoration controls are built now, not when the panel is first shown.
+            panel.BuildDecorBody(FreeFillUI.CurrentStyle);
             Instance = panel;
         }
 
@@ -1110,17 +1115,19 @@ namespace FreeFill.UI
             FreeFillUI.ApplyToSelected();
         }
 
-        /// <summary>Which entries (indices into the style's list) belong to the shown zone.</summary>
-        private string ZoneKey(DecalStyle s)
+        /// <summary>Hash of which entries (indices into the style's list) belong to the shown zone and which are networks; changes when the controls must be rebuilt.</summary>
+        private int ZoneHash(DecalStyle s)
         {
-            var sb = new System.Text.StringBuilder();
-            sb.Append((int)decorZone).Append(':');
-            for (int i = 0; i < s.Decors.Count; i++)
+            unchecked
             {
-                if (s.Decors[i].Zone == decorZone)
-                    sb.Append(i).Append(s.Decors[i].Kind == DecorKind.Network ? "n," : ",");
+                int h = (int)decorZone + 1;
+                for (int i = 0; i < s.Decors.Count; i++)
+                {
+                    if (s.Decors[i].Zone == decorZone)
+                        h = h * 31 + i * 2 + (s.Decors[i].Kind == DecorKind.Network ? 1 : 0) + 7;
+                }
+                return h == 0 ? 1 : h;
             }
-            return sb.ToString();
         }
 
         /// <summary>Builds the controls of the Decorations dropdown for the shown zone.</summary>
@@ -1201,7 +1208,7 @@ namespace FreeFill.UI
 
             AddBarButton(decorBody, L.Get("btn_add_decor"), L.Get("btn_add_decor"), 8f, y, GroupWidth - 16f, 26f, AddDecor);
             decorBody.height = y + 26f + 10f;
-            decorLayoutKey = ZoneKey(s);
+            decorLayoutHash = ZoneHash(s);
             LayoutSections();
         }
 
@@ -1210,14 +1217,14 @@ namespace FreeFill.UI
             if (decorZone == zone)
                 return;
             decorZone = zone;
-            decorLayoutKey = null;
+            decorLayoutHash = 0;
             decorBrowser.Hide();
         }
 
         /// <summary>Brings the Decorations dropdown in line with the style (rebuilding it when entries or the zone changed).</summary>
         private void RefreshDecor(DecalStyle s)
         {
-            if (decorLayoutKey != ZoneKey(s))
+            if (decorLayoutHash != ZoneHash(s))
                 BuildDecorBody(s);
 
             SetBarActive(zoneEdgeBtn, decorZone == DecorZone.Edge);
@@ -1238,10 +1245,11 @@ namespace FreeFill.UI
                     FlushPending(ui.Angle);
                 }
 
-                string key = (int)e.Kind + "|" + (e.Name ?? string.Empty);
-                if (key != ui.Shown)
+                if (!ui.ShownSet || ui.ShownKind != e.Kind || ui.ShownName != e.Name)
                 {
-                    ui.Shown = key;
+                    ui.ShownSet = true;
+                    ui.ShownKind = e.Kind;
+                    ui.ShownName = e.Name;
                     ui.Label.text = e.HasAsset ? DisplayName(e.Name) : L.Get("no_decor");
                     ui.Thumb.Show(DecorAssets.Find(e.Kind, e.Name));
                 }
