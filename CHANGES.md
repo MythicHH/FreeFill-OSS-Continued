@@ -1,3 +1,6 @@
+## 0.25.4
+- Pause menu options: the render distance and max regions sliders show their exact value to the right of the slider.
+
 ## 0.25.3 (audit)
 - Removed my own workarounds: the catch-all around `SnapHelper.Snap`, the catch-alls around decoration building and rendering (errors now surface through the per-region handler with a stack trace), and the reflection hack for the options layout (the shortened labels remain the fix for the clipping).
 - Removed pointless try/catch around `Input.GetKey` (Ctrl/Shift).

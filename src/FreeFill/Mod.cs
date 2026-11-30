@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill OSS Continued";
-        public const string ModVersion = "0.25.3";
+        public const string ModVersion = "0.25.4";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => ModName + " " + ModVersion;
@@ -63,17 +63,21 @@ namespace FreeFill
                     }
                 });
 
-            group.AddSlider(
-                L.Get("opt_dist"),
-                500f, 20000f, 500f,
-                ModSettings.RenderDistance.value,
-                (float v) => ModSettings.RenderDistance.value = Mathf.RoundToInt(v));
+            AddValueLabel(
+                group.AddSlider(
+                    L.Get("opt_dist"),
+                    500f, 20000f, 500f,
+                    ModSettings.RenderDistance.value,
+                    (float v) => ModSettings.RenderDistance.value = Mathf.RoundToInt(v)),
+                v => Mathf.RoundToInt(v) + " m");
 
-            group.AddSlider(
-                L.Get("opt_max"),
-                50f, 2000f, 50f,
-                ModSettings.MaxRenderCount.value,
-                (float v) => ModSettings.MaxRenderCount.value = Mathf.RoundToInt(v));
+            AddValueLabel(
+                group.AddSlider(
+                    L.Get("opt_max"),
+                    50f, 2000f, 50f,
+                    ModSettings.MaxRenderCount.value,
+                    (float v) => ModSettings.MaxRenderCount.value = Mathf.RoundToInt(v)),
+                v => Mathf.RoundToInt(v).ToString());
 
             group.AddCheckbox(
                 L.Get("opt_debug"),
@@ -115,6 +119,24 @@ namespace FreeFill
                         clearBtn.text = L.Get("btn_clear");
                 }
             }) as ColossalFramework.UI.UIButton;
+        }
+
+        /// <summary>Shows the exact value of an options slider to the right of it (the helper's slider has no value display).</summary>
+        private static void AddValueLabel(object sliderObject, Func<float, string> format)
+        {
+            var slider = sliderObject as ColossalFramework.UI.UISlider;
+            if (slider == null || slider.parent == null)
+                return;
+
+            ColossalFramework.UI.UILabel label = slider.parent.AddUIComponent<ColossalFramework.UI.UILabel>();
+            label.isInteractive = false;
+            label.textScale = 0.9f;
+            label.text = format(slider.value);
+
+            // Make room to the right of the slider for the value.
+            slider.width = Mathf.Max(120f, slider.width - 90f);
+            label.relativePosition = new Vector3(slider.relativePosition.x + slider.width + 12f, slider.relativePosition.y - 3f);
+            slider.eventValueChanged += (c, v) => label.text = format(v);
         }
     }
 }
