@@ -133,7 +133,6 @@ namespace FreeFill.Persistence
             styleEl.SetAttribute("alpha", s.Alpha.ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("smart", s.SmartDetection ? "1" : "0");
             styleEl.SetAttribute("override", s.Override ? "1" : "0");
-            styleEl.SetAttribute("edge", ((int)s.EdgeLevel).ToString(CultureInfo.InvariantCulture));
             for (int di = 0; di < s.Decors.Count; di++)
             {
                 DecorEntry d = s.Decors[di];
@@ -145,6 +144,7 @@ namespace FreeFill.Persistence
                 de.SetAttribute("offset", Float(d.Offset));
                 de.SetAttribute("jitter", Float(d.Jitter));
                 de.SetAttribute("rotation", Float(d.Rotation));
+                de.SetAttribute("invert", d.Invert ? "1" : "0");
                 styleEl.AppendChild(de);
             }
 
@@ -182,8 +182,6 @@ namespace FreeFill.Persistence
             int legacyFit = ParseInt(styleEl.GetAttribute("pavementFit"), legacyGrow ? 1 : 0);
             s.SmartDetection = ParseInt(styleEl.GetAttribute("smart"), legacyFit) != 0;
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
-            int edge = ParseInt(styleEl.GetAttribute("edge"), 0);
-            s.EdgeLevel = edge >= 1 ? RoadEdge.Ruin : RoadEdge.Pavement;
             s.Decors.Clear();
             foreach (System.Xml.XmlNode node in styleEl.ChildNodes)
             {
@@ -199,6 +197,7 @@ namespace FreeFill.Persistence
                 d.Offset = Mathf.Clamp(ParseFloat(de.GetAttribute("offset"), 0f), -10f, 10f);
                 d.Jitter = Mathf.Clamp01(ParseFloat(de.GetAttribute("jitter"), d.Zone == DecorZone.Fill ? 0.5f : 0f));
                 d.Rotation = ParseFloat(de.GetAttribute("rotation"), 0f);
+                d.Invert = ParseInt(de.GetAttribute("invert"), 0) != 0;
                 s.Decors.Add(d);
             }
 

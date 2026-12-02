@@ -132,14 +132,16 @@ namespace FreeFill
             if (slider == null || slider.parent == null)
                 return;
 
-            ColossalFramework.UI.UILabel label = slider.parent.AddUIComponent<ColossalFramework.UI.UILabel>();
+            // Make room to the right of the slider for the value.
+            slider.width = Mathf.Max(120f, slider.width - 90f);
+
+            // A child of the slider: its position is relative to the slider, so the layout of the options panel (which
+            // stacks the children of the slider's parent) cannot move it below the slider.
+            ColossalFramework.UI.UILabel label = slider.AddUIComponent<ColossalFramework.UI.UILabel>();
             label.isInteractive = false;
             label.textScale = 0.9f;
             label.text = format(slider.value);
-
-            // Make room to the right of the slider for the value.
-            slider.width = Mathf.Max(120f, slider.width - 90f);
-            label.relativePosition = new Vector3(slider.relativePosition.x + slider.width + 12f, slider.relativePosition.y - 3f);
+            label.relativePosition = new Vector3(slider.width + 12f, -4f);
             slider.eventValueChanged += (c, v) => label.text = format(v);
         }
     }

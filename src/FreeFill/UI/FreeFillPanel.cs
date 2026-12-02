@@ -91,6 +91,7 @@ namespace FreeFill.UI
             public UILabel Label;
             public IconButton Remove;
             public SliderRow Gap, Mid, Jitter, Angle;
+            public UIButton Invert;
             public bool ShownSet;
             public DecorKind ShownKind;
             public string ShownName;
@@ -1068,6 +1069,15 @@ namespace FreeFill.UI
             FreeFillUI.ApplyToSelected();
         }
 
+        private static void ToggleInvert(int index)
+        {
+            DecorEntry e = GetEntry(index);
+            if (e == null)
+                return;
+            e.Invert = !e.Invert;
+            FreeFillUI.ApplyToSelected();
+        }
+
         private static void OnDecorGap(int index, float value)
         {
             DecorEntry e = GetEntry(index);
@@ -1202,6 +1212,12 @@ namespace FreeFill.UI
                         v => OnDecorAngle(index, v), ParseNumber, () => OnDecorAngle(index, 0f), true);
                     ry += RowHeight;
                 }
+                else
+                {
+                    // Networks: a full-width toggle to draw them the other way round.
+                    ui.Invert = AddBarButton(decorBody, L.Get("btn_invert"), L.Get("tt_invert"), 8f, ry + 2f, GroupWidth - 16f, 24f, () => ToggleInvert(index));
+                    ry += RowHeight;
+                }
                 entryUIs.Add(ui);
                 y = ry + 10f;
             }
@@ -1262,6 +1278,8 @@ namespace FreeFill.UI
                 SetRowEnabled(ui.Gap, has, !Mathf.Approximately(e.Spacing, 8f));
                 if (ui.Mid != null)
                     SetRowEnabled(ui.Mid, has, !Mathf.Approximately(e.Offset, 0f));
+                if (ui.Invert != null)
+                    SetBarActive(ui.Invert, e.Invert);
                 if (ui.Jitter != null)
                 {
                     ShowRow(ui.Jitter, Mathf.Clamp01(e.Jitter), "0", "%", 100f);

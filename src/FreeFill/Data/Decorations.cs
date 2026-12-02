@@ -206,7 +206,7 @@ namespace FreeFill.Data
                     min = Vector3.Min(min, outline[i]);
                     max = Vector3.Max(max, outline[i]);
                 }
-                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(30f, 0f, 30f)), obstacles, s.EdgeLevel);
+                Obstacles.Collect(new Bounds((min + max) * 0.5f, max - min + new Vector3(30f, 0f, 30f)), obstacles);
             }
 
             for (int e = 0; e < s.Decors.Count; e++)
@@ -228,6 +228,8 @@ namespace FreeFill.Data
                 List<Placement> places = entry.Zone == DecorZone.Edge
                     ? (entry.Kind == DecorKind.Network ? PlaceNetwork(outline, entry) : PlaceOnEdge(outline, entry, obstacles))
                     : PlaceInside(outline, entry, obstacles);
+                if (entry.Invert)
+                    places.Reverse();
                 d.Pos = new Vector3[places.Count];
                 d.Angle = new float[places.Count];
                 for (int i = 0; i < places.Count; i++)
@@ -260,7 +262,7 @@ namespace FreeFill.Data
                     }
                 }
                 DecalStyle s = r.Style;
-                h = h * 31 + (s.SmartDetection && !s.Override ? 1 + (int)s.EdgeLevel : 0);
+                h = h * 31 + (s.SmartDetection && !s.Override ? 1 : 0);
                 for (int i = 0; i < s.Decors.Count; i++)
                 {
                     DecorEntry d = s.Decors[i];
@@ -271,6 +273,7 @@ namespace FreeFill.Data
                     h = h * 31 + Mathf.RoundToInt(d.Offset * 10f);
                     h = h * 31 + Mathf.RoundToInt(d.Jitter * 100f);
                     h = h * 31 + Mathf.RoundToInt(d.Rotation * 10f);
+                    h = h * 31 + (d.Invert ? 1 : 0);
                 }
                 return h;
             }
@@ -312,7 +315,6 @@ namespace FreeFill.Data
             float rot = entry.Rotation * Mathf.Deg2Rad;
 
             TerrainManager tm = Singleton<TerrainManager>.instance;
-            bool ownedOnly = ModSettings.RespectOwnedTiles.value && Singleton<GameAreaManager>.exists;
             float next = 0f;
             for (int i = 0; i < n && result.Count < cap; i++)
             {
@@ -339,7 +341,7 @@ namespace FreeFill.Data
                     var pos = new Vector3(px, 0f, pz);
                     pos.y = tm.SampleDetailHeight(pos);
                     next += spacing;
-                    if (!Allowed(pos, obstacles, ownedOnly))
+                    if (!Allowed(pos, obstacles))
                         continue;
                     var p = new Placement();
                     p.Pos = pos;
@@ -533,7 +535,6 @@ namespace FreeFill.Data
             spacing = Mathf.Max(spacing, Mathf.Sqrt(areaBox / MaxObjects));
 
             TerrainManager tm = Singleton<TerrainManager>.instance;
-            bool ownedOnly = ModSettings.RespectOwnedTiles.value && Singleton<GameAreaManager>.exists;
             float angle = entry.Rotation * Mathf.Deg2Rad;
             int cols = Mathf.CeilToInt((max.x - min.x) / spacing);
             int rows = Mathf.CeilToInt((max.z - min.z) / spacing);
@@ -549,7 +550,7 @@ namespace FreeFill.Data
                         continue;
                     var pos = new Vector3(px, 0f, pz);
                     pos.y = tm.SampleDetailHeight(pos);
-                    if (!Allowed(pos, obstacles, ownedOnly))
+                    if (!Allowed(pos, obstacles))
                         continue;
                     var p = new Placement();
                     p.Pos = pos;
@@ -560,11 +561,11 @@ namespace FreeFill.Data
             return result;
         }
 
-        private static bool Allowed(Vector3 pos, List<Vector3[]> obstacles, bool ownedOnly)
+        private static bool Allowed(Vector3 pos, List<Vector3[]> obstacles)
         {
             if (obstacles != null && InsideAny(obstacles, pos.x, pos.z))
                 return false;
-            if (ownedOnly && Singleton<GameAreaManager>.instance.PointOutOfArea(pos))
+            if (!OwnedAreas.IsAllowed(pos))
                 return false;
             return true;
         }

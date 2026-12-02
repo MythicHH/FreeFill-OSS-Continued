@@ -69,6 +69,9 @@ namespace FreeFill
         public static string LastDecalSearch = string.Empty;
         public static string LastDecorSearch = string.Empty;
 
+        // The last tab of the decoration picker (0 = props, 1 = trees, 2 = networks).
+        public static int LastDecorTab;
+
         static ModSettings()
         {
             EnsureRegistered();

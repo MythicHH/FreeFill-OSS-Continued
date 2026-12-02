@@ -70,7 +70,7 @@ namespace FreeFill.Data
         }
 
         /// <summary>Appends the convex obstacle polygons that touch the XZ bounds (with a margin).</summary>
-        public static void Collect(Bounds bounds, List<Vector3[]> output, RoadEdge level = RoadEdge.Pavement)
+        public static void Collect(Bounds bounds, List<Vector3[]> output)
         {
             Vector3 min = bounds.min - new Vector3(2f, 0f, 2f);
             Vector3 max = bounds.max + new Vector3(2f, 0f, 2f);
@@ -81,7 +81,7 @@ namespace FreeFill.Data
             if ((x1 - x0 + 1) * (z1 - z0 + 1) > MaxCellsPerQuery)
             {
                 // Very large fill: one uncached pass.
-                CollectRaw(min, max, output, level);
+                CollectRaw(min, max, output);
                 return;
             }
             if (cells.Count > MaxCells)
@@ -92,7 +92,7 @@ namespace FreeFill.Data
             {
                 for (int cz = z0; cz <= z1; cz++)
                 {
-                    long key = (((long)cx << 32) ^ (uint)cz) ^ ((long)level << 58);
+                    long key = ((long)cx << 32) ^ (uint)cz;
                     Cell cell;
                     if (!cells.TryGetValue(key, out cell) || UnityEngine.Time.unscaledTime - cell.Time > CellLifetime)
                     {
@@ -100,7 +100,7 @@ namespace FreeFill.Data
                         cell.Polys = new List<Vector3[]>();
                         cell.Time = UnityEngine.Time.unscaledTime;
                         CollectRaw(new Vector3(cx * CellSize - 2f, 0f, cz * CellSize - 2f),
-                            new Vector3((cx + 1) * CellSize + 2f, 0f, (cz + 1) * CellSize + 2f), cell.Polys, level);
+                            new Vector3((cx + 1) * CellSize + 2f, 0f, (cz + 1) * CellSize + 2f), cell.Polys);
                         cells[key] = cell;
                     }
                     for (int i = 0; i < cell.Polys.Count; i++)
@@ -127,11 +127,11 @@ namespace FreeFill.Data
             return Overlaps(min, max, x0, z0, x1, z1);
         }
 
-        private static void CollectRaw(Vector3 min, Vector3 max, List<Vector3[]> output, RoadEdge level)
+        private static void CollectRaw(Vector3 min, Vector3 max, List<Vector3[]> output)
         {
             try
             {
-                CollectRoads(min, max, output, level);
+                CollectRoads(min, max, output);
                 CollectBuildings(min, max, output);
             }
             catch (System.Exception e)
@@ -178,13 +178,7 @@ namespace FreeFill.Data
             }
         }
 
-        /// <summary>How far (metres) the road area of a level lies outside the pavement edge.</summary>
-        private static float LevelShift(RoadEdge level)
-        {
-            return level == RoadEdge.Ruin ? SnapHelper.RuinWidth : 0f;
-        }
-
-        private static void CollectRoads(Vector3 min, Vector3 max, List<Vector3[]> output, RoadEdge level)
+        private static void CollectRoads(Vector3 min, Vector3 max, List<Vector3[]> output)
         {
             if (!Singleton<NetManager>.exists)
                 return;
@@ -232,10 +226,10 @@ namespace FreeFill.Data
                     side1 = SnapHelper.MakeSide(sl, sld, sls, er, erd, ers);
                     side2 = SnapHelper.MakeSide(sr, srd, srs, el, eld, els);
                 }
-                AddStrip(side1, side2, LevelShift(level), tm, output);
+                AddStrip(side1, side2, SnapHelper.RuinWidth, tm, output);
             }
 
-            AddJunctions(nodes, segs, min, max, tm, output, level);
+            AddJunctions(nodes, segs, min, max, tm, output);
         }
 
         /// <summary>The road surface of a segment as convex strips between its two pavement edges.</summary>
@@ -326,7 +320,7 @@ namespace FreeFill.Data
         }
 
         /// <summary>Junction areas as triangle fans from the node to the rounded pavement corners and the segment ends.</summary>
-        private static void AddJunctions(NetNode[] nodes, NetSegment[] segs, Vector3 min, Vector3 max, TerrainManager tm, List<Vector3[]> output, RoadEdge level)
+        private static void AddJunctions(NetNode[] nodes, NetSegment[] segs, Vector3 min, Vector3 max, TerrainManager tm, List<Vector3[]> output)
         {
             for (int n = 1; n < nodes.Length; n++)
             {
@@ -349,13 +343,13 @@ namespace FreeFill.Data
                     ushort id = nodeIds[q];
                     segs[id].CalculateCorner(id, true, nodeStart[q], true, out pl, out dl, out sl);
                     segs[id].CalculateCorner(id, true, nodeStart[q], false, out pr, out dr, out sr);
-                    float js = LevelShift(level);
+                    float js = SnapHelper.RuinWidth;
                     float wx = pl.x - pr.x;
                     float wz = pl.z - pr.z;
                     float wl = Mathf.Sqrt(wx * wx + wz * wz);
                     if (wl > 0.1f)
                     {
-                        // Push both corners sideways by the level shift.
+                        // Push both corners sideways by the ruin width.
                         float ux = wx / wl;
                         float uz = wz / wl;
                         if (wl + 2f * js > 0.3f)
@@ -372,7 +366,7 @@ namespace FreeFill.Data
                 {
                     // A lone road end is rounded like the game draws it; junctions get their kerb arcs.
                     Bezier3 curve;
-                    float arcShift = LevelShift(level);
+                    float arcShift = SnapHelper.RuinWidth;
                     bool have = cnt == 1
                         ? SnapHelper.DeadEndCurve(segs, nodeIds[0], nodeStart[0], out curve)
                         : SnapHelper.NodeCorner(np, segs, q, (q + 1) % cnt, out curve);

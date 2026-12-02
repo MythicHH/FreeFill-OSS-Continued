@@ -39,6 +39,8 @@ namespace FreeFill
             { "lbl_decor_jitter", new[] { "随机", "Jitter", "ランダム" } },
             { "tt_pane", new[] { "显示或隐藏设置", "Show or hide settings", "設定の表示/非表示" } },
             { "opt_remember_search", new[] { "记住搜索内容", "Remember searches", "検索内容を記憶" } },
+            { "btn_invert", new[] { "反转", "Invert", "反転" } },
+            { "tt_invert", new[] { "反转网络方向", "Draw the network the other way round", "ネットワークの向きを反転" } },
             { "tt_close", new[] { "关闭", "Close", "閉じる" } },
             { "tt_draw", new[] { "绘制", "Draw fills", "描画" } },
             { "tt_edit", new[] { "编辑", "Edit fills", "編集" } },

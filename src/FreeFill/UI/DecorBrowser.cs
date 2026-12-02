@@ -68,9 +68,11 @@ namespace FreeFill.UI
             targetIndex = index;
             zone = decorZone;
             DecorEntry entry = index >= 0 && index < FreeFillUI.CurrentStyle.Decors.Count ? FreeFillUI.CurrentStyle.Decors[index] : null;
-            if (entry != null && entry.Kind != DecorKind.None && !(zone == DecorZone.Fill && entry.Kind == DecorKind.Network))
+            if (entry != null && entry.HasAsset)
                 kind = entry.Kind;
-            else if (zone == DecorZone.Fill && kind == DecorKind.Network)
+            else if (ModSettings.RememberSearch.value)
+                kind = ModSettings.LastDecorTab == 1 ? DecorKind.Tree : ModSettings.LastDecorTab == 2 ? DecorKind.Network : DecorKind.Prop;
+            if (zone == DecorZone.Fill && kind == DecorKind.Network)
                 kind = DecorKind.Prop;
             tabs[2].isVisible = zone == DecorZone.Edge;
             search.text = ModSettings.RememberSearch.value ? ModSettings.LastDecorSearch : string.Empty;
@@ -96,6 +98,7 @@ namespace FreeFill.UI
         private void SetKind(DecorKind next)
         {
             kind = next;
+            ModSettings.LastDecorTab = next == DecorKind.Tree ? 1 : next == DecorKind.Network ? 2 : 0;
             Load();
             Rebuild();
         }

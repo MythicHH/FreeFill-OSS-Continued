@@ -65,9 +65,6 @@ namespace FreeFill.Data
         // smart detection roads and buildings). When off it does not cover anything already there.
         public bool Override = false;
 
-        // Which road edge smart detection uses (set by what the fill was drawn from).
-        public RoadEdge EdgeLevel = RoadEdge.Pavement;
-
         // Decorations along the edge and inside of the fill (any number).
         public readonly System.Collections.Generic.List<DecorEntry> Decors = new System.Collections.Generic.List<DecorEntry>();
 
@@ -96,7 +93,6 @@ namespace FreeFill.Data
             RandomOn = o.RandomOn;
             SmartDetection = o.SmartDetection;
             Override = o.Override;
-            EdgeLevel = o.EdgeLevel;
             Decors.Clear();
             for (int i = 0; i < o.Decors.Count; i++)
                 Decors.Add(o.Decors[i].Clone());

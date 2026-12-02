@@ -26,6 +26,9 @@ namespace FreeFill.Data
         // Rotation of props (degrees): relative to the edge direction on the edge, absolute inside.
         public float Rotation;
 
+        // Networks: draw them the other way round (a network with a front side faces the other way).
+        public bool Invert;
+
         /// <summary>True when an asset has been chosen.</summary>
         public bool HasAsset
         {
@@ -42,6 +45,7 @@ namespace FreeFill.Data
             c.Offset = Offset;
             c.Jitter = Jitter;
             c.Rotation = Rotation;
+            c.Invert = Invert;
             return c;
         }
     }
