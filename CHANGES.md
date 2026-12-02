@@ -1,3 +1,11 @@
+## 0.27.0
+- Snapping: all snapping to the road/pavement texture is gone; the only road lines are the outer edge of the ruin strip along roads, around road ends and at junction corners (smart detection and corner fitting use the ruin edge too). `RoadEdge`, the per-fill edge level, pavement chains and the road-level lookup were removed.
+- Owned tiles: without 81 Tiles 2 the tile is looked up in the vanilla 5 x 5 grid (`GameAreaManager.IsUnlocked`); decorations use the same check as the tool (they had their own that ignored the option).
+- Options sliders show their value to the right (child of the slider).
+- The decoration picker remembers its tab with the search text.
+- Networks can be inverted (full-width toggle).
+- Side handles have a larger grab area.
+
 ## 0.26.0
 - The decal and decoration pickers remember their search text while the game runs (option "Remember searches", on by default, applies to both).
 - Owned tiles: the toggles of 81 Tiles 2 and Network Anarchy are also read when they are stored as the game's SavedBool settings (most mods do), with a wider name match ("build outside / anywhere / unowned"). The names found are logged with debug logging on.

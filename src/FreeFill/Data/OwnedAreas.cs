@@ -21,6 +21,9 @@ namespace FreeFill.Data
         private static bool loggedAnarchy;
         private static bool loggedTiles;
 
+        // Whether 81 Tiles 2 is loaded (re-read with the other mod options).
+        private static bool eightyOne;
+
         private static readonly Regex TilesNames = new Regex(
             "unlock.*all|all.*unlock|outside|anywhere|everywhere|ignore.*(tile|area|owned)|unlimited|buildany|unowned|notowned|allow.*build|build.*(any|outside)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -39,12 +42,42 @@ namespace FreeFill.Data
             {
                 if (!Singleton<GameAreaManager>.exists)
                     return true;
-                return !Singleton<GameAreaManager>.instance.PointOutOfArea(p);
+                return !OutOfOwnedArea(Singleton<GameAreaManager>.instance, p);
             }
             catch (Exception)
             {
                 return true;
             }
+        }
+
+        // The vanilla map: 5 x 5 tiles of 1920 m around the centre.
+        private const float TileSize = 1920f;
+        private const int VanillaTiles = 5;
+
+        /// <summary>
+        /// True when the position is on a tile that is not owned. With 81 Tiles 2 the game's own check is used (the mod
+        /// patches it for its 9 x 9 grid); without it the tile is looked up in the 5 x 5 grid of the vanilla map.
+        /// </summary>
+        private static bool OutOfOwnedArea(GameAreaManager areas, Vector3 p)
+        {
+            if (eightyOne)
+                return areas.PointOutOfArea(p);
+
+            int x = Mathf.FloorToInt(p.x / TileSize + VanillaTiles * 0.5f);
+            int z = Mathf.FloorToInt(p.z / TileSize + VanillaTiles * 0.5f);
+            if (x < 0 || z < 0 || x >= VanillaTiles || z >= VanillaTiles)
+                return true;
+            return !areas.IsUnlocked(x, z);
+        }
+
+        private static bool EightyOneLoaded()
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (asm.GetName().Name == "EightyOne2")
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>True when every point, and the middle of every edge, may be used.</summary>
@@ -72,6 +105,7 @@ namespace FreeFill.Data
             bool result = false;
             try
             {
+                eightyOne = EightyOneLoaded();
                 result = ReadAnarchy() || ReadTiles();
             }
             catch (Exception e)

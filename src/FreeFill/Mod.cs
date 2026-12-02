@@ -14,7 +14,7 @@ namespace FreeFill
     {
         // Mod name and version; the version is shown in the options page and in the panel title.
         public const string ModName = "FreeFill OSS Continued";
-        public const string ModVersion = "0.26.0";
+        public const string ModVersion = "0.27.0";
 
         /// <summary>Name shown in the content manager.</summary>
         public string Name => ModName + " " + ModVersion;
