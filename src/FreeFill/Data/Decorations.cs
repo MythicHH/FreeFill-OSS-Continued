@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ColossalFramework;
 using ColossalFramework.Math;
+using FreeFill.Render;
 using UnityEngine;
 
 namespace FreeFill.Data
@@ -32,8 +33,34 @@ namespace FreeFill.Data
             public PropInfo Prop;
             public TreeInfo Tree;
             public NetInfo Net;
+            public NetPiece[] Pieces;
+            public Vector4 NetScale;
             public Vector3[] Pos = new Vector3[0];
             public float[] Angle = new float[0];
+        }
+
+        /// <summary>One drawn piece of a network: a mesh of the network stretched along a straight segment of the edge.</summary>
+        public struct NetPiece
+        {
+            public NetInfo.Segment Segment;
+            public Vector3 Position;
+            public Matrix4x4 Left;
+            public Matrix4x4 Right;
+            public Color Color;
+            public Texture SurfaceTexA;
+            public Texture SurfaceTexB;
+            public Texture HeightMap;
+            public Vector4 HeightMapping;
+            public Vector4 SurfaceMapping;
+        }
+
+        // Within this distance the meshes are drawn one by one, beyond it as combined LOD batches (as the Intersection Marking Tool does).
+        private const float NetworkNearDistance = 500f;
+
+        /// <summary>The networks that can decorate an edge: decoration walls and fences, as in the Intersection Marking Tool (no roads).</summary>
+        public static bool IsValidNetwork(NetInfo info)
+        {
+            return info != null && info.m_segments != null && info.m_segments.Length != 0 && info.m_netAI is DecorationWallAI;
         }
 
         // ---------------------------------------------------------------- rendering
@@ -105,86 +132,168 @@ namespace FreeFill.Data
                     TreeInstance.RenderInstance(cameraInfo, d.Tree, d.Pos[i], 1f, 1f, RenderManager.DefaultColorLocation, false);
                 }
             }
-            else if (d.Kind == DecorKind.Network && d.Net != null && d.Pos.Length >= 2)
+            else if (d.Kind == DecorKind.Network && d.Pieces != null)
             {
                 RenderNetwork(cameraInfo, d);
             }
         }
 
         /// <summary>Draws the network pieces directly: NetTool has no public render helpers.</summary>
+        /// <summary>
+        /// Draws the pieces of a network the way the Intersection Marking Tool does: every mesh of the network that
+        /// needs no segment flags is drawn within the near distance with its left and right control matrices (and the
+        /// terrain surface or height map it asks for), farther away through the network's combined LOD batches.
+        /// </summary>
         private static void RenderNetwork(RenderManager.CameraInfo cameraInfo, Placed d)
         {
-            NetInfo info = d.Net;
             NetManager nm = Singleton<NetManager>.instance;
-            float halfWidth = Mathf.Max(info.m_halfWidth, 0.1f);
-            int n = d.Pos.Length;
-            if (n < 2)
-                return;
+            float nearSqr = NetworkNearDistance * NetworkNearDistance;
+            float farSqr = RenderDistanceSqr();
 
-            // Mitred ribbon: at every node the left and right corners are shared by the two segments that meet there
-            // (the corners of the offset lines), so joints neither overlap nor leave gaps, also at the corners of the fill.
-            var edgeNormal = new Vector3[n];
+            for (int i = 0; i < d.Pieces.Length; i++)
+            {
+                NetPiece piece = d.Pieces[i];
+                float distSqr = (piece.Position - cameraInfo.m_position).sqrMagnitude;
+                if (distSqr > farSqr)
+                    continue;
+
+                if (distSqr <= nearSqr)
+                {
+                    nm.m_materialBlock.Clear();
+                    nm.m_materialBlock.SetMatrix(nm.ID_LeftMatrix, piece.Left);
+                    nm.m_materialBlock.SetMatrix(nm.ID_RightMatrix, piece.Right);
+                    nm.m_materialBlock.SetVector(nm.ID_MeshScale, d.NetScale);
+                    nm.m_materialBlock.SetColor(nm.ID_Color, piece.Color);
+                    if (piece.Segment.m_requireSurfaceMaps)
+                    {
+                        if (piece.SurfaceTexA != null)
+                            nm.m_materialBlock.SetTexture(nm.ID_SurfaceTexA, piece.SurfaceTexA);
+                        if (piece.SurfaceTexB != null)
+                            nm.m_materialBlock.SetTexture(nm.ID_SurfaceTexB, piece.SurfaceTexB);
+                        nm.m_materialBlock.SetVector(nm.ID_SurfaceMapping, piece.SurfaceMapping);
+                    }
+                    else if (piece.Segment.m_requireHeightMap)
+                    {
+                        if (piece.HeightMap != null)
+                            nm.m_materialBlock.SetTexture(nm.ID_HeightMap, piece.HeightMap);
+                        nm.m_materialBlock.SetVector(nm.ID_HeightMapping, piece.HeightMapping);
+                        nm.m_materialBlock.SetVector(nm.ID_SurfaceMapping, piece.SurfaceMapping);
+                    }
+
+                    nm.m_drawCallData.m_defaultCalls++;
+                    Graphics.DrawMesh(piece.Segment.m_segmentMesh, piece.Position, Quaternion.identity, piece.Segment.m_segmentMaterial, DecalRenderer.RoadLayer, null, 0, nm.m_materialBlock);
+                }
+                else
+                {
+                    NetInfo.LodValue lod = piece.Segment.m_combinedLod;
+                    if (lod == null)
+                        continue;
+
+                    // A batch holds one set of surface or height maps: send it when the maps change.
+                    if (piece.Segment.m_requireSurfaceMaps && piece.SurfaceTexA != lod.m_surfaceTexA)
+                    {
+                        if (piece.SurfaceTexA == null || piece.SurfaceTexB == null)
+                            continue;
+                        if (lod.m_lodCount != 0)
+                            NetSegment.RenderLod(cameraInfo, lod);
+                        lod.m_surfaceTexA = piece.SurfaceTexA;
+                        lod.m_surfaceTexB = piece.SurfaceTexB;
+                        lod.m_surfaceMapping = piece.SurfaceMapping;
+                    }
+                    else if (piece.Segment.m_requireHeightMap && piece.HeightMap != lod.m_heightMap)
+                    {
+                        if (piece.HeightMap == null)
+                            continue;
+                        if (lod.m_lodCount != 0)
+                            NetSegment.RenderLod(cameraInfo, lod);
+                        lod.m_heightMap = piece.HeightMap;
+                        lod.m_heightMapping = piece.HeightMapping;
+                        lod.m_surfaceMapping = piece.SurfaceMapping;
+                    }
+
+                    lod.m_leftMatrices[lod.m_lodCount] = piece.Left;
+                    lod.m_rightMatrices[lod.m_lodCount] = piece.Right;
+                    lod.m_meshScales[lod.m_lodCount] = d.NetScale;
+                    lod.m_meshLocations[lod.m_lodCount] = piece.Position;
+                    lod.m_lodMin = Vector3.Min(lod.m_lodMin, piece.Position);
+                    lod.m_lodMax = Vector3.Max(lod.m_lodMax, piece.Position);
+                    if (++lod.m_lodCount == lod.m_leftMatrices.Length)
+                        NetSegment.RenderLod(cameraInfo, lod);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The pieces of a network around a closed list of nodes. The sides of the network are offset from the line by half
+        /// its width, with the corner points shared by the two pieces that meet at a node (mitred), so pieces neither
+        /// overlap nor leave gaps at the corners of a fill. The mesh is stretched over each piece (its scale is set from
+        /// the length of the mesh, not of the piece).
+        /// </summary>
+        private static NetPiece[] BuildPieces(NetInfo info, List<Placement> nodes)
+        {
+            var pieces = new List<NetPiece>();
+            int n = nodes.Count;
+            if (n < 2)
+                return pieces.ToArray();
+
+            float halfWidth = info.m_halfWidth;
+            var normal = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                Vector3 e = d.Pos[(i + 1) % n] - d.Pos[i];
+                Vector3 e = nodes[(i + 1) % n].Pos - nodes[i].Pos;
                 e.y = 0f;
-                edgeNormal[i] = e.sqrMagnitude > 1e-6f ? new Vector3(-e.z, 0f, e.x).normalized : Vector3.right;
+                // The travel direction turned clockwise, as the Intersection Marking Tool does.
+                normal[i] = e.sqrMagnitude > 1e-6f ? new Vector3(e.z, 0f, -e.x).normalized : Vector3.right;
             }
             var left = new Vector3[n];
             var right = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                Vector3 n1 = edgeNormal[(i - 1 + n) % n];
-                Vector3 n2 = edgeNormal[i];
+                Vector3 n1 = normal[(i - 1 + n) % n];
+                Vector3 n2 = normal[i];
                 Vector3 miter = (n1 + n2) / Mathf.Max(1f + Vector3.Dot(n1, n2), 0.35f) * halfWidth;
-                left[i] = d.Pos[i] - miter;
-                right[i] = d.Pos[i] + miter;
+                left[i] = nodes[i].Pos - miter;
+                right[i] = nodes[i].Pos + miter;
             }
 
+            TerrainManager tm = Singleton<TerrainManager>.instance;
             for (int i = 0; i < n; i++)
             {
                 int k = (i + 1) % n;
-                Vector3 a = d.Pos[i];
-                Vector3 b = d.Pos[k];
-                Vector3 delta = b - a;
-                float len = delta.magnitude;
-                if (len < 0.01f)
+                Vector3 a = nodes[i].Pos;
+                Vector3 b = nodes[k].Pos;
+                if ((b - a).sqrMagnitude < 1e-4f)
                     continue;
 
-                Vector3 mid = (a + b) * 0.5f;
-                if (cameraInfo != null && (mid - cameraInfo.m_position).sqrMagnitude > RenderDistanceSqr())
-                    continue;
-
-                // Straight sides: the control points lie on the line between the corners.
+                Vector3 position = (a + b) * 0.5f;
                 Vector3 la = left[i], lb = left[k], ra = right[i], rb = right[k];
                 Vector3 thirdL = (lb - la) / 3f;
                 Vector3 thirdR = (rb - ra) / 3f;
-                Matrix4x4 leftMatrix = NetSegment.CalculateControlMatrix(la, la + thirdL, lb - thirdL, lb, ra, ra + thirdR, rb - thirdR, rb, mid, 0.05f);
-                Matrix4x4 rightMatrix = NetSegment.CalculateControlMatrix(ra, ra + thirdR, rb - thirdR, rb, la, la + thirdL, lb - thirdL, lb, mid, 0.05f);
-                Vector4 scale = new Vector4(1f / (2f * halfWidth), 1f / len, 1f, 1f);
+                Matrix4x4 leftMatrix = NetSegment.CalculateControlMatrix(la, la + thirdL, lb - thirdL, lb, ra, ra + thirdR, rb - thirdR, rb, position, 0.05f);
+                Matrix4x4 rightMatrix = NetSegment.CalculateControlMatrix(ra, ra + thirdR, rb - thirdR, rb, la, la + thirdL, lb - thirdL, lb, position, 0.05f);
 
                 for (int j = 0; j < info.m_segments.Length; j++)
                 {
-                    NetInfo.Segment seg = info.m_segments[j];
-                    if (seg.m_segmentMesh == null || seg.m_segmentMaterial == null)
+                    NetInfo.Segment segment = info.m_segments[j];
+                    if (!segment.CheckFlags(NetSegment.Flags.None, NetSegment.Flags2.None, out _))
                         continue;
 
-                    // Parts that need segment flags (stop lines, crossings, bends, ...) are the perpendicular
-                    // rectangles that appeared at every joint: only the plain parts are drawn.
-                    bool turnAround;
-                    if (!seg.CheckFlags(NetSegment.Flags.None, NetSegment.Flags2.None, out turnAround) || turnAround)
-                        continue;
-
-                    nm.m_materialBlock.Clear();
-                    nm.m_materialBlock.SetMatrix(nm.ID_LeftMatrix, leftMatrix);
-                    nm.m_materialBlock.SetMatrix(nm.ID_RightMatrix, rightMatrix);
-                    nm.m_materialBlock.SetVector(nm.ID_MeshScale, scale);
-                    nm.m_materialBlock.SetColor(nm.ID_Color, info.m_color);
-                    nm.m_drawCallData.m_defaultCalls++;
-                    Graphics.DrawMesh(seg.m_segmentMesh, mid, Quaternion.identity, seg.m_segmentMaterial, info.m_prefabDataLayer, null, 0, nm.m_materialBlock);
+                    var piece = new NetPiece();
+                    piece.Segment = segment;
+                    piece.Position = position;
+                    piece.Left = leftMatrix;
+                    piece.Right = rightMatrix;
+                    piece.Color = info.m_color;
+                    if (segment.m_requireSurfaceMaps)
+                        tm.GetSurfaceMapping(position, out piece.SurfaceTexA, out piece.SurfaceTexB, out piece.SurfaceMapping);
+                    else if (segment.m_requireHeightMap)
+                        tm.GetHeightMapping(position, out piece.HeightMap, out piece.HeightMapping, out piece.SurfaceMapping);
+                    pieces.Add(piece);
                 }
             }
+            return pieces.ToArray();
         }
+
 
         private static Placed[] Build(FillRegion r)
         {
@@ -222,7 +331,7 @@ namespace FreeFill.Data
                     d.Tree = PrefabCollection<TreeInfo>.FindLoaded(entry.Name);
                 else
                     d.Net = PrefabCollection<NetInfo>.FindLoaded(entry.Name);
-                if (d.Prop == null && d.Tree == null && d.Net == null)
+                if (d.Prop == null && d.Tree == null && !IsValidNetwork(d.Net))
                     continue;
 
                 List<Placement> places = entry.Zone == DecorZone.Edge
@@ -230,6 +339,11 @@ namespace FreeFill.Data
                     : PlaceInside(outline, entry, obstacles);
                 if (entry.Invert)
                     places.Reverse();
+                if (d.Net != null)
+                {
+                    d.Pieces = BuildPieces(d.Net, places);
+                    d.NetScale = new Vector4(1f / (d.Net.m_halfWidth * 2f), 1f / d.Net.m_segmentLength, 1f, 1f);
+                }
                 d.Pos = new Vector3[places.Count];
                 d.Angle = new float[places.Count];
                 for (int i = 0; i < places.Count; i++)
@@ -451,7 +565,7 @@ namespace FreeFill.Data
                 }
             }
 
-            // Heights: never below the ground between two nodes, slightly raised against flickering.
+            // Heights: never below the ground between two nodes.
             TerrainManager tm = Singleton<TerrainManager>.instance;
             int n = nodes.Count;
             var h = new float[n];
@@ -464,7 +578,7 @@ namespace FreeFill.Data
             }
             for (int i = 0; i < n; i++)
             {
-                float y = Mathf.Max(h[i], Mathf.Max(hMid[i], hMid[(i - 1 + n) % n])) + 0.1f;
+                float y = Mathf.Max(h[i], Mathf.Max(hMid[i], hMid[(i - 1 + n) % n]));
                 var pl = new Placement();
                 pl.Pos = new Vector3(nodes[i].x, y, nodes[i].y);
                 result.Add(pl);
@@ -491,7 +605,7 @@ namespace FreeFill.Data
                 if (entry.Zone != DecorZone.Edge || entry.Kind != DecorKind.Network || !entry.HasAsset)
                     continue;
                 NetInfo info = PrefabCollection<NetInfo>.FindLoaded(entry.Name);
-                if (info == null)
+                if (!IsValidNetwork(info))
                     continue;
                 if (outline == null)
                     outline = r.GetOutline();

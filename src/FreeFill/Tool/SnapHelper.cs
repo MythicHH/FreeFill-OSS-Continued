@@ -123,6 +123,15 @@ namespace FreeFill.Tool
         // ends; pavement edges and the ruin edge next to them are both snap targets.
         public const float RuinWidth = 1.5f;
 
+        /// <summary>
+        /// The width of the ruined ground strip around a road: the usual width when the road paints gravel or ruined
+        /// ground beside it, none when it does not (no line is offered for such a road).
+        /// </summary>
+        public static float RuinWidthFor(NetInfo info)
+        {
+            return info != null && (info.m_createGravel || info.m_createRuining) ? RuinWidth : 0f;
+        }
+
         // Pass as ignoreVertex to leave the ignored fill out of snapping completely.
         public const int IgnoreWholeRegion = -2;
 
@@ -1060,7 +1069,7 @@ namespace FreeFill.Tool
                 float margin = r + 2f;
                 if (!BezierNear(side1, center, margin) && !BezierNear(side2, center, margin))
                     continue;
-                AddSideChains(side1, side2, IsContinuation(nodes, segs[i].m_startNode), IsContinuation(nodes, segs[i].m_endNode), tm, output);
+                AddSideChains(side1, side2, RuinWidthFor(segs[i].Info), IsContinuation(nodes, segs[i].m_startNode), IsContinuation(nodes, segs[i].m_endNode), tm, output);
             }
 
             AddNodeChains(nodes, segs, center, r, tm, output);
@@ -1077,8 +1086,11 @@ namespace FreeFill.Tool
         /// The outer edge of the ruined ground strip along both sides of a segment (the pavement edge pushed
         /// outwards by the ruin width); these are the only road lines that are snapped to.
         /// </summary>
-        private static void AddSideChains(Bezier3 side1, Bezier3 side2, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
+        private static void AddSideChains(Bezier3 side1, Bezier3 side2, float ruin, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
         {
+            if (ruin <= 0f)
+                return;
+
             float len = Mathf.Sqrt(Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
             var r1 = new Vector3[steps + 1];
@@ -1102,8 +1114,8 @@ namespace FreeFill.Tool
                 }
                 float ux = ox / width;
                 float uz = oz / width;
-                r1[k] = new Vector3(p1.x - ux * RuinWidth, p1.y, p1.z - uz * RuinWidth);
-                r2[k] = new Vector3(p2.x + ux * RuinWidth, p2.y, p2.z + uz * RuinWidth);
+                r1[k] = new Vector3(p1.x - ux * ruin, p1.y, p1.z - uz * ruin);
+                r2[k] = new Vector3(p2.x + ux * ruin, p2.y, p2.z + uz * ruin);
                 ok[k] = RoadSampleOnGround(p1, tm) && RoadSampleOnGround(p2, tm);
             }
             EmitRuns(r1, ok, steps, true, output, openStart, openEnd);
@@ -1187,7 +1199,7 @@ namespace FreeFill.Tool
                 {
                     Bezier3 endCurve;
                     if (DeadEndCurve(segs, nsIds[0], nsStart[0], out endCurve))
-                        AddArcChain(endCurve, np, tm, output);
+                        AddArcChain(endCurve, np, RuinWidthFor(segs[nsIds[0]].Info), tm, output);
                     continue;
                 }
                 if (cnt < 2)
@@ -1197,7 +1209,7 @@ namespace FreeFill.Tool
                 {
                     Bezier3 curve;
                     if (TryJunctionCurve(np, segs, q, (q + 1) % cnt, out curve))
-                        AddArcChain(curve, np, tm, output);
+                        AddArcChain(curve, np, Mathf.Max(RuinWidthFor(segs[nsIds[q]].Info), RuinWidthFor(segs[nsIds[(q + 1) % cnt]].Info)), tm, output);
                 }
             }
         }
@@ -1292,6 +1304,7 @@ namespace FreeFill.Tool
                 bool found = false;
                 Bezier3 bestCurve = default(Bezier3);
                 Vector3 bestNode = Vector3.zero;
+                float bestRuin = 0f;
                 float lim = maxDist + 40f;
                 for (int n = 1; n < nodes.Length; n++)
                 {
@@ -1318,11 +1331,13 @@ namespace FreeFill.Tool
                         if (!LineIntersect(pa, pa + da, pb, pb + db, out x, out t1, out t2))
                             continue;
                         float d2 = Sq2D(x, p);
-                        if (d2 < bestD)
+                        float ruin = Mathf.Max(RuinWidthFor(segs[nsIds[q]].Info), RuinWidthFor(segs[nsIds[r]].Info));
+                        if (d2 < bestD && ruin > 0f)
                         {
                             bestD = d2;
                             bestCurve = MakeSide(pa, -da, true, pb, -db, true);
                             bestNode = np;
+                            bestRuin = ruin;
                             found = true;
                         }
                     }
@@ -1332,7 +1347,7 @@ namespace FreeFill.Tool
 
                 float len = Mathf.Sqrt(Sq2D(bestCurve.a, bestCurve.d)) * 1.15f + 1f;
                 int steps = Mathf.Clamp(Mathf.CeilToInt(len / 1.5f), 6, 32);
-                Vector3[] ring = RuinArc(bestCurve, bestNode, steps);
+                Vector3[] ring = RuinArc(bestCurve, bestNode, steps, bestRuin);
                 for (int k = 0; k <= steps; k++)
                 {
                     if (!RoadSampleOnGround(bestCurve.Position((float)k / steps), tm))
@@ -1359,8 +1374,11 @@ namespace FreeFill.Tool
         }
 
         /// <summary>Samples a junction corner curve, moved slightly towards the node (into the road).</summary>
-        private static void AddArcChain(Bezier3 curve, Vector3 np, TerrainManager tm, List<RoadChain> output)
+        private static void AddArcChain(Bezier3 curve, Vector3 np, float ruin, TerrainManager tm, List<RoadChain> output)
         {
+            if (ruin <= 0f)
+                return;
+
             float len = Mathf.Sqrt(Sq2D(curve.a, curve.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 1.5f), 6, 32);
             var ok = new bool[steps + 1];
@@ -1368,7 +1386,7 @@ namespace FreeFill.Tool
                 ok[k] = RoadSampleOnGround(curve.Position((float)k / steps), tm);
 
             int before = output.Count;
-            EmitRuns(RuinArc(curve, np, steps), ok, steps, false, output);
+            EmitRuns(RuinArc(curve, np, steps, ruin), ok, steps, false, output);
             for (int i = before; i < output.Count; i++)
             {
                 RoadChain ch = output[i];
@@ -1381,7 +1399,7 @@ namespace FreeFill.Tool
         /// The points of a corner or end curve moved outwards by the ruin width along the normal of the curve
         /// (the side facing away from the node).
         /// </summary>
-        private static Vector3[] RuinArc(Bezier3 curve, Vector3 np, int steps)
+        internal static Vector3[] RuinArc(Bezier3 curve, Vector3 np, int steps, float ruin)
         {
             var outer = new Vector3[steps + 1];
             for (int k = 0; k <= steps; k++)
@@ -1399,7 +1417,7 @@ namespace FreeFill.Tool
                     nx = -nx;
                     nz = -nz;
                 }
-                outer[k] = new Vector3(p.x + nx * RuinWidth, p.y, p.z + nz * RuinWidth);
+                outer[k] = new Vector3(p.x + nx * ruin, p.y, p.z + nz * ruin);
             }
             return outer;
         }

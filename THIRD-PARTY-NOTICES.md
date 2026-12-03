@@ -6,6 +6,8 @@ FreeFill is MIT licensed — see [LICENSE](LICENSE). Built releases contain `Fre
 
 The decal shader, mesh and materials in `FreeFill.dll` are the `imt-win` AssetBundle from this project. Submodule pinned at `cbc3ec2` (v1.15). https://github.com/MacSergey/NodeMarkup
 
+The rendering of network decorations (`Data/Decorations.cs`: which networks are accepted, the left and right control matrices, the mesh scale, the surface and height maps and the combined LOD batches) follows `NetworkRender.cs` and the network line style of this project.
+
 MIT License
 
 Copyright (c) 2020 MacSergey

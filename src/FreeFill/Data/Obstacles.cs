@@ -226,7 +226,7 @@ namespace FreeFill.Data
                     side1 = SnapHelper.MakeSide(sl, sld, sls, er, erd, ers);
                     side2 = SnapHelper.MakeSide(sr, srd, srs, el, eld, els);
                 }
-                AddStrip(side1, side2, SnapHelper.RuinWidth, tm, output);
+                AddStrip(side1, side2, SnapHelper.RuinWidthFor(info), tm, output);
             }
 
             AddJunctions(nodes, segs, min, max, tm, output);
@@ -343,7 +343,7 @@ namespace FreeFill.Data
                     ushort id = nodeIds[q];
                     segs[id].CalculateCorner(id, true, nodeStart[q], true, out pl, out dl, out sl);
                     segs[id].CalculateCorner(id, true, nodeStart[q], false, out pr, out dr, out sr);
-                    float js = SnapHelper.RuinWidth;
+                    float js = SnapHelper.RuinWidthFor(segs[id].Info);
                     float wx = pl.x - pr.x;
                     float wz = pl.z - pr.z;
                     float wl = Mathf.Sqrt(wx * wx + wz * wz);
@@ -366,25 +366,17 @@ namespace FreeFill.Data
                 {
                     // A lone road end is rounded like the game draws it; junctions get their kerb arcs.
                     Bezier3 curve;
-                    float arcShift = SnapHelper.RuinWidth;
+                    float arcRuin = SnapHelper.RuinWidthFor(segs[nodeIds[q]].Info);
                     bool have = cnt == 1
                         ? SnapHelper.DeadEndCurve(segs, nodeIds[0], nodeStart[0], out curve)
                         : SnapHelper.NodeCorner(np, segs, q, (q + 1) % cnt, out curve);
                     if (!have)
                         continue;
-                    Vector3 prev = Vector3.zero;
-                    for (int k = 0; k <= 8; k++)
-                    {
-                        Vector3 p = curve.Position(k / 8f);
-                        float dx = np.x - p.x;
-                        float dz = np.z - p.z;
-                        float lq = Mathf.Sqrt(dx * dx + dz * dz);
-                        if (lq > 1e-3f)
-                            p = new Vector3(p.x + dx / lq * Mathf.Min(Shrink - arcShift, lq * 0.9f), p.y, p.z + dz / lq * Mathf.Min(Shrink - arcShift, lq * 0.9f));
-                        if (k > 0)
-                            output.Add(new[] { np, prev, p });
-                        prev = p;
-                    }
+                    // The same curve the snapping uses for the ruin edge (along the normal of the curve), a hair inside it.
+                    const int arcSteps = 8;
+                    Vector3[] ring = SnapHelper.RuinArc(curve, np, arcSteps, arcRuin - Shrink);
+                    for (int k = 1; k <= arcSteps; k++)
+                        output.Add(new[] { np, ring[k - 1], ring[k] });
                 }
             }
         }

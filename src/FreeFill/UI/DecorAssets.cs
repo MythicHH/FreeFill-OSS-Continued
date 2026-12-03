@@ -45,7 +45,7 @@ namespace FreeFill.UI
                 for (uint i = 0; i < count; i++)
                 {
                     NetInfo n = PrefabCollection<NetInfo>.GetLoaded(i);
-                    if (n != null)
+                    if (Decorations.IsValidNetwork(n))
                         list.Add(new Entry { Name = n.name, Atlas = n.m_Atlas, Thumb = n.m_Thumbnail });
                 }
             }
