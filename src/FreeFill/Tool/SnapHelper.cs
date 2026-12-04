@@ -132,15 +132,6 @@ namespace FreeFill.Tool
             return info != null && (info.m_createGravel || info.m_createRuining) ? RuinWidth : 0f;
         }
 
-        /// <summary>
-        /// The width of the ruined ground strip around a road: the usual width when the road paints gravel or ruined
-        /// ground beside it, none when it does not (no line is offered for such a road).
-        /// </summary>
-        public static float RuinWidthFor(NetInfo info)
-        {
-            return info != null && (info.m_createGravel || info.m_createRuining) ? RuinWidth : 0f;
-        }
-
         // Pass as ignoreVertex to leave the ignored fill out of snapping completely.
         public const int IgnoreWholeRegion = -2;
 

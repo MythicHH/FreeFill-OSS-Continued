@@ -1,7 +1,5 @@
-## 0.28.0
-- Network decorations now follow the Intersection Marking Tool: only decoration walls and fences (`DecorationWallAI`, no roads) are offered and drawn; the mesh scale uses the mesh length (`m_segmentLength`) and `m_halfWidth` (the previous scale used the piece length, which stretched the meshes wrongly: thin, overlapping and horizontal parts); every segment mesh that needs no flags is drawn (also the turned-around ones), with the surface or height maps they require, near pieces one by one (500 m) and far ones through the combined LOD batches up to the render distance; the side orientation is the one of the IMT (clockwise normal); the ground lift is gone.
-- Ruin edge: it is only used for roads that paint gravel or ruined ground (`NetInfo.m_createGravel` / `m_createRuining`); the obstacles use the same offset curves as the snap lines (offset along the normal of the corner and end curves) so snap lines and cut-outs agree.
-- THIRD-PARTY-NOTICES.md: the network rendering follows the IMT code.
+## 0.28.1
+- Merge repair: removed the duplicated `SnapHelper.RuinWidthFor` and the leftover `.rej` files; `OwnedAreas.cs` is the 0.26.2 version again (real 81 Tiles 2 and Network Anarchy options); CHANGES.md and THIRD-PARTY-NOTICES.md are complete again (no duplicate 0.28.0 entry).
 
 ## 0.28.0
 - Network decorations now follow the Intersection Marking Tool: only decoration walls and fences (`DecorationWallAI`, no roads) are offered and drawn; the mesh scale uses the mesh length (`m_segmentLength`) and `m_halfWidth` (the previous scale used the piece length, which stretched the meshes wrongly: thin, overlapping and horizontal parts); every segment mesh that needs no flags is drawn (also the turned-around ones), with the surface or height maps they require, near pieces one by one (500 m) and far ones through the combined LOD batches up to the render distance; the side orientation is the one of the IMT (clockwise normal); the ground lift is gone.
@@ -15,6 +13,12 @@
 - The decoration picker remembers its tab with the search text.
 - Networks can be inverted (full-width toggle).
 - Side handles have a larger grab area.
+
+## 0.26.2
+- Owned tiles: Network Anarchy is read through its real switch (`NetworkAnarchy.NetworkAnarchy.Anarchy`) like 81 Tiles 2; the name guessing, instance lookups and the catch-all are gone. Network Anarchy added to THIRD-PARTY-NOTICES.md (MIT, Quboid).
+
+## 0.26.1
+- Owned tiles: the 81 Tiles 2 integration reads the real option (`GameAreaManagerPatches.CrossTheLine`, "build outside of owned tiles") instead of guessing names. 81 Tiles 2 added to THIRD-PARTY-NOTICES.md (MIT, algernon).
 
 ## 0.26.0
 - The decal and decoration pickers remember their search text while the game runs (option "Remember searches", on by default, applies to both).
