@@ -8,6 +8,8 @@ The decal shader, mesh and materials in `FreeFill.dll` are the `imt-win` AssetBu
 
 The rendering of network decorations (`Data/Decorations.cs`: which networks are accepted, the left and right control matrices, the mesh scale, the surface and height maps and the combined LOD batches) follows `NetworkRender.cs` and the network line style of this project.
 
+The rendering of network decorations (`Data/Decorations.cs`: which networks are accepted, the left and right control matrices, the mesh scale, the surface and height maps and the combined LOD batches) follows `NetworkRender.cs` and the network line style of this project.
+
 MIT License
 
 Copyright (c) 2020 MacSergey

@@ -3,6 +3,11 @@
 - Ruin edge: it is only used for roads that paint gravel or ruined ground (`NetInfo.m_createGravel` / `m_createRuining`); the obstacles use the same offset curves as the snap lines (offset along the normal of the corner and end curves) so snap lines and cut-outs agree.
 - THIRD-PARTY-NOTICES.md: the network rendering follows the IMT code.
 
+## 0.28.0
+- Network decorations now follow the Intersection Marking Tool: only decoration walls and fences (`DecorationWallAI`, no roads) are offered and drawn; the mesh scale uses the mesh length (`m_segmentLength`) and `m_halfWidth` (the previous scale used the piece length, which stretched the meshes wrongly: thin, overlapping and horizontal parts); every segment mesh that needs no flags is drawn (also the turned-around ones), with the surface or height maps they require, near pieces one by one (500 m) and far ones through the combined LOD batches up to the render distance; the side orientation is the one of the IMT (clockwise normal); the ground lift is gone.
+- Ruin edge: it is only used for roads that paint gravel or ruined ground (`NetInfo.m_createGravel` / `m_createRuining`); the obstacles use the same offset curves as the snap lines (offset along the normal of the corner and end curves) so snap lines and cut-outs agree.
+- THIRD-PARTY-NOTICES.md: the network rendering follows the IMT code.
+
 ## 0.27.0
 - Snapping: all snapping to the road/pavement texture is gone; the only road lines are the outer edge of the ruin strip along roads, around road ends and at junction corners (smart detection and corner fitting use the ruin edge too). `RoadEdge`, the per-fill edge level, pavement chains and the road-level lookup were removed.
 - Owned tiles: without 81 Tiles 2 the tile is looked up in the vanilla 5 x 5 grid (`GameAreaManager.IsUnlocked`); decorations use the same check as the tool (they had their own that ignored the option).
