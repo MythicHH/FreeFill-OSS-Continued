@@ -125,7 +125,7 @@ namespace FreeFill.Tool
 
         /// <summary>
         /// The width of the ruined ground strip around a road: the usual width when the road paints gravel or ruined
-        /// ground beside it, none when it does not (no line is offered for such a road).
+        /// ground beside it, none when it does not (such a road offers its pavement edge itself).
         /// </summary>
         public static float RuinWidthFor(NetInfo info)
         {
@@ -913,9 +913,9 @@ namespace FreeFill.Tool
         private static bool buildingErrorLogged;
 
         /// <summary>
-        /// Offers the pavement edges of the road network (slightly inside the road), the rounded
-        /// pavement corners at junctions and the ends of dead-end roads. The straight ends of an
-        /// edge continue as weak extensions.
+        /// Offers the outer edges of the road network (the ruin strip edge, or the pavement edge
+        /// itself on roads that paint neither), the rounded corners at junctions and the ends of
+        /// dead-end roads. The straight ends of an edge continue as weak extensions.
         /// </summary>
         private static void OfferRoads(float r)
         {
@@ -1084,13 +1084,11 @@ namespace FreeFill.Tool
 
         /// <summary>
         /// The outer edge of the ruined ground strip along both sides of a segment (the pavement edge pushed
-        /// outwards by the ruin width); these are the only road lines that are snapped to.
+        /// outwards by the ruin width). Roads without a gravel or ruin strip have ruin 0, so their pavement
+        /// edge itself is offered; every network has snap lines.
         /// </summary>
         private static void AddSideChains(Bezier3 side1, Bezier3 side2, float ruin, bool openStart, bool openEnd, TerrainManager tm, List<RoadChain> output)
         {
-            if (ruin <= 0f)
-                return;
-
             float len = Mathf.Sqrt(Sq2D(side1.a, side1.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 3f), 4, 64);
             var r1 = new Vector3[steps + 1];
@@ -1332,7 +1330,7 @@ namespace FreeFill.Tool
                             continue;
                         float d2 = Sq2D(x, p);
                         float ruin = Mathf.Max(RuinWidthFor(segs[nsIds[q]].Info), RuinWidthFor(segs[nsIds[r]].Info));
-                        if (d2 < bestD && ruin > 0f)
+                        if (d2 < bestD)
                         {
                             bestD = d2;
                             bestCurve = MakeSide(pa, -da, true, pb, -db, true);
@@ -1373,12 +1371,12 @@ namespace FreeFill.Tool
             }
         }
 
-        /// <summary>Samples a junction corner curve, moved slightly towards the node (into the road).</summary>
+        /// <summary>
+        /// Samples a junction corner curve, moved outwards by the ruin width (nothing when the road paints
+        /// no gravel or ruin strip, so the pavement corner itself is offered).
+        /// </summary>
         private static void AddArcChain(Bezier3 curve, Vector3 np, float ruin, TerrainManager tm, List<RoadChain> output)
         {
-            if (ruin <= 0f)
-                return;
-
             float len = Mathf.Sqrt(Sq2D(curve.a, curve.d)) * 1.15f + 1f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 1.5f), 6, 32);
             var ok = new bool[steps + 1];

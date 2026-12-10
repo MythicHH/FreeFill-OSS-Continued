@@ -1,3 +1,6 @@
+## 0.28.2
+- Snapping: networks that paint no gravel or ruined ground snap to the pavement edge again. The ruin-only snapping dropped such roads completely (no lines along the segment, no junction or dead-end corners); they now offer their pavement edge itself (offset 0), and smart corner fitting works on them too. Roads with a gravel strip are unchanged (the ruin edge, 1.5 m out).
+
 ## 0.28.1
 - Merge repair: removed the duplicated `SnapHelper.RuinWidthFor` and the leftover `.rej` files; `OwnedAreas.cs` is the 0.26.2 version again (real 81 Tiles 2 and Network Anarchy options); CHANGES.md and THIRD-PARTY-NOTICES.md are complete again (no duplicate 0.28.0 entry).
 
