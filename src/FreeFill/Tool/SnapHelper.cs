@@ -16,6 +16,12 @@ namespace FreeFill.Tool
         Road,
         Building,
         Angle,
+
+        // Zoning cell targets: the centre of a cell, a corner where cells meet, and the
+        // midpoint of a cell border (halfway between the two corners of that border).
+        ZoningCenter,
+        ZoningCorner,
+        ZoningEdgeMid,
     }
 
     /// <summary>
@@ -100,6 +106,9 @@ namespace FreeFill.Tool
         public static bool SnapBuildings = true;
         public static bool SnapDecals = true;
 
+        // Zoning cells: cell centres, corners and edge midpoints (mirrors the panel toggle).
+        public static bool SnapZoning = true;
+
         // Guidelines: unlimited extensions of edges (mirrors the panel toggle).
         public static bool SnapGuides = true;
 
@@ -167,6 +176,7 @@ namespace FreeFill.Tool
             SnapNetworks = FreeFill.ModSettings.SnapNetworks.value;
             SnapBuildings = FreeFill.ModSettings.SnapBuildings.value;
             SnapDecals = FreeFill.ModSettings.SnapDecals.value;
+            SnapZoning = FreeFill.ModSettings.SnapZoning.value;
             SnapGuides = FreeFill.ModSettings.SnapGuides.value;
         }
 
@@ -360,6 +370,8 @@ namespace FreeFill.Tool
                 OfferRoads(r);
             if (SnapBuildings)
                 OfferBuildings(r);
+            if (SnapZoning && !strict)
+                OfferZoning(r);
 
             return Solve(res, draft, strict);
         }
@@ -911,6 +923,7 @@ namespace FreeFill.Tool
         // Each kind of failure is logged only once.
         private static bool roadErrorLogged;
         private static bool buildingErrorLogged;
+        private static bool zoningErrorLogged;
 
         /// <summary>
         /// Offers the outer edges of the road network (the ruin strip edge, or the pavement edge
@@ -1528,6 +1541,108 @@ namespace FreeFill.Tool
             float ox = sx * halfW * ca - sz * halfL * sa;
             float oz = sx * halfW * sa + sz * halfL * ca;
             return new Vector3(p.x + ox, p.y, p.z + oz);
+        }
+
+        // ------------------------------------------------------------------ zoning cells
+
+        // Zoning cells are 8x8 m and exist only along roads with zoning enabled: the cells belong
+        // to zone blocks that run along the road (up to 4 cells deep per side, up to 8 cells long).
+        private const float ZoningCellSize = 8f;
+        private const int ZoningColumns = 4;
+
+        /// <summary>
+        /// Offers the centres, corners and edge midpoints of nearby zoning cells as point targets.
+        /// A cell (row, col) spans [row-4, row-3] x [col-4, col-3] in cell units from the block
+        /// origin; its centre sits at (row-3.5, col-3.5). colDir points away from the road,
+        /// rowDir runs along it. The nearest target wins in Solve.
+        /// </summary>
+        private static void OfferZoning(float r)
+        {
+            try
+            {
+                ZoneManager manager = Singleton<ZoneManager>.instance;
+                if (manager == null)
+                    return;
+
+                ZoneBlock[] blocks = manager.m_blocks.m_buffer;
+
+                // Walk the whole buffer: m_blockCount is only a bookkeeping counter and misses
+                // slots that live beyond it (ZoningAdjuster does the same), so blocks past it
+                // would never be offered.
+                int count = blocks.Length;
+
+                // Cells reach at most ~50 m from the block origin, so blocks farther than this
+                // cannot contribute.
+                float reach = r + 55f;
+                float reach2 = reach * reach;
+
+                for (int i = 0; i < count; i++)
+                {
+                    ZoneBlock block = blocks[i];
+                    uint flags = block.m_flags;
+
+                    // Snap to every block that exists, whatever its state (a building on top,
+                    // invalid cells, collapsed ...); only empty slots are skipped.
+                    if (flags == 0u)
+                        continue;
+
+                    Vector3 origin = block.m_position;
+                    float dx = origin.x - cand.x;
+                    float dz = origin.z - cand.z;
+                    if (dx * dx + dz * dz > reach2)
+                        continue;
+
+                    int rowCount = (int)((flags & 0xFF00u) >> 8);
+
+                    // Vanilla blocks hold up to 8 cells, but longer mod-created segments exist;
+                    // only skip empty or absurd counts.
+                    if (rowCount <= 0 || rowCount > 32)
+                        continue;
+
+                    float ca = Mathf.Cos(block.m_angle);
+                    float sa = Mathf.Sin(block.m_angle);
+
+                    // 8 m per cell: colDir points away from the road, rowDir runs along it.
+                    Vector3 colDir = new Vector3(ca * ZoningCellSize, 0f, sa * ZoningCellSize);
+                    Vector3 rowDir = new Vector3(colDir.z, 0f, -colDir.x);
+
+                    // All cells of the block are offered, not just the ones the game marks valid:
+                    // buildings, terrain and the road-access cascade clear those bits, but the cells
+                    // are still physically there and should be snap targets.
+                    for (int row = 0; row < rowCount; row++)
+                    {
+                        for (int col = 0; col < ZoningColumns; col++)
+                        {
+                            float ro = row - 3.5f;
+                            float co = col - 3.5f;
+                            Vector3 centre = origin + ro * rowDir + co * colDir;
+
+                            // The centre of the cell.
+                            AddPoint(centre, SnapKind.ZoningCenter);
+
+                            // The four corners where zoning cells meet.
+                            AddPoint(centre - 0.5f * rowDir - 0.5f * colDir, SnapKind.ZoningCorner);
+                            AddPoint(centre - 0.5f * rowDir + 0.5f * colDir, SnapKind.ZoningCorner);
+                            AddPoint(centre + 0.5f * rowDir - 0.5f * colDir, SnapKind.ZoningCorner);
+                            AddPoint(centre + 0.5f * rowDir + 0.5f * colDir, SnapKind.ZoningCorner);
+
+                            // The four edge midpoints (halfway between the two corners of each border).
+                            AddPoint(centre - 0.5f * rowDir, SnapKind.ZoningEdgeMid);
+                            AddPoint(centre + 0.5f * rowDir, SnapKind.ZoningEdgeMid);
+                            AddPoint(centre - 0.5f * colDir, SnapKind.ZoningEdgeMid);
+                            AddPoint(centre + 0.5f * colDir, SnapKind.ZoningEdgeMid);
+                        }
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                if (!zoningErrorLogged)
+                {
+                    zoningErrorLogged = true;
+                    Log.Warning("zoning snapping failed: " + e.Message);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ fit, prediction, guides

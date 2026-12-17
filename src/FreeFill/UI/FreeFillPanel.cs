@@ -63,7 +63,7 @@ namespace FreeFill.UI
         private bool refreshing;
 
         private IconButton drawBtn, editBtn, undoBtn, redoBtn, deleteBtn;
-        private IconButton straightBtn, guidesBtn, curvesBtn, networksBtn, buildingsBtn, decalsBtn;
+        private IconButton straightBtn, guidesBtn, curvesBtn, networksBtn, buildingsBtn, decalsBtn, zoningBtn;
         private IconButton smartBtn, overBtn;
         private IconButton paneArrow;
         private UIButton randomBar;
@@ -187,7 +187,7 @@ namespace FreeFill.UI
             FinishGroup(modes);
             y += modes.height + 6f;
 
-            // Snapping.
+            // Snapping: two rows, since a group only fits six icons.
             AddSectionLabel(L.Get("sec_snap"), Pad, y);
             y += 16f;
             UIPanel snap = AddGroup(Pad, y, IconSize + 16f);
@@ -195,10 +195,14 @@ namespace FreeFill.UI
             guidesBtn = new IconButton(snap, "snap_guides", L.Get("tt_guides"), IconSize, () => ToggleSnap(5));
             curvesBtn = new IconButton(snap, "snap_curves", L.Get("tt_snap_curves"), IconSize, () => ToggleSnap(1));
             networksBtn = new IconButton(snap, "snap_networks", L.Get("tt_snap_networks"), IconSize, () => ToggleSnap(2));
-            buildingsBtn = new IconButton(snap, "snap_buildings", L.Get("tt_snap_buildings"), IconSize, () => ToggleSnap(3));
-            decalsBtn = new IconButton(snap, "snap_fills", L.Get("tt_snap_decals"), IconSize, () => ToggleSnap(4));
             FinishGroup(snap);
             y += snap.height + 6f;
+            UIPanel snap2 = AddGroup(Pad, y, IconSize + 16f);
+            buildingsBtn = new IconButton(snap2, "snap_buildings", L.Get("tt_snap_buildings"), IconSize, () => ToggleSnap(3));
+            decalsBtn = new IconButton(snap2, "snap_fills", L.Get("tt_snap_decals"), IconSize, () => ToggleSnap(4));
+            zoningBtn = new IconButton(snap2, "snap_zoning", L.Get("tt_snap_zoning"), IconSize, () => ToggleSnap(6));
+            FinishGroup(snap2);
+            y += snap2.height + 6f;
 
             // Fill options.
             AddSectionLabel(L.Get("sec_options"), Pad, y);
@@ -746,6 +750,7 @@ namespace FreeFill.UI
                 networksBtn.SetActive(ModSettings.SnapNetworks.value);
                 buildingsBtn.SetActive(ModSettings.SnapBuildings.value);
                 decalsBtn.SetActive(ModSettings.SnapDecals.value);
+                zoningBtn.SetActive(ModSettings.SnapZoning.value);
 
                 smartBtn.SetActive(s.SmartDetection);
                 overBtn.SetActive(s.Override);
@@ -901,6 +906,9 @@ namespace FreeFill.UI
                     break;
                 case 5:
                     ModSettings.SnapGuides.value = !ModSettings.SnapGuides.value;
+                    break;
+                case 6:
+                    ModSettings.SnapZoning.value = !ModSettings.SnapZoning.value;
                     break;
                 default:
                     ModSettings.SnapDecals.value = !ModSettings.SnapDecals.value;
