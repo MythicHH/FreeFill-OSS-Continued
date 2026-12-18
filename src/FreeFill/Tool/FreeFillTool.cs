@@ -1829,6 +1829,7 @@ namespace FreeFill.Tool
                 // The snap scans roads, buildings and fills; it is only repeated when something it depends on changed.
                 int stateKey = pending.Count * 8 + (rectDragging ? 1 : 0) + (SnapHelper.CtrlHeld() ? 2 : 0) + (SnapHelper.SnapStraight ? 4 : 0)
                     + (SnapHelper.SnapNetworks ? 64 : 0) + (SnapHelper.SnapBuildings ? 128 : 0) + (SnapHelper.SnapDecals ? 256 : 0)
+                    + (SnapHelper.SnapZoning ? 512 : 0)
                     + RegionManager.Regions.Count * 1024;
                 float mdx = mouseHit.x - lastSnapPos.x;
                 float mdz = mouseHit.z - lastSnapPos.z;
@@ -2326,6 +2327,9 @@ namespace FreeFill.Tool
                 case SnapKind.Road: return new Color(1f, 0.6f, 0.15f, 0.95f);
                 case SnapKind.Building: return new Color(0.5f, 1f, 0.5f, 0.95f);
                 case SnapKind.Angle: return new Color(0.85f, 0.6f, 1f, 0.95f);
+                case SnapKind.ZoningCenter: return new Color(1f, 0.45f, 0.75f, 0.95f);
+                case SnapKind.ZoningCorner: return new Color(0.95f, 0.2f, 0.45f, 0.95f);
+                case SnapKind.ZoningEdgeMid: return new Color(0.85f, 0.7f, 0.4f, 0.95f);
                 default: return new Color(1f, 1f, 1f, 0.95f);
             }
         }
