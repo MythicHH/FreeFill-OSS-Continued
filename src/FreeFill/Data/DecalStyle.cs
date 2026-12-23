@@ -65,6 +65,10 @@ namespace FreeFill.Data
         // smart detection roads and buildings). When off it does not cover anything already there.
         public bool Override = false;
 
+        // How many decals are drawn along X and Z (counted in the decal's own axes from the corner of the fill; 0 = as many as fit).
+        public int GridCountX;
+        public int GridCountZ;
+
         // Decorations along the edge and inside of the fill (any number).
         public readonly System.Collections.Generic.List<DecorEntry> Decors = new System.Collections.Generic.List<DecorEntry>();
 
@@ -93,6 +97,8 @@ namespace FreeFill.Data
             RandomOn = o.RandomOn;
             SmartDetection = o.SmartDetection;
             Override = o.Override;
+            GridCountX = o.GridCountX;
+            GridCountZ = o.GridCountZ;
             Decors.Clear();
             for (int i = 0; i < o.Decors.Count; i++)
                 Decors.Add(o.Decors[i].Clone());

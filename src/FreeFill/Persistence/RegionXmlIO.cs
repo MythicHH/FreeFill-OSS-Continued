@@ -133,6 +133,8 @@ namespace FreeFill.Persistence
             styleEl.SetAttribute("alpha", s.Alpha.ToString(CultureInfo.InvariantCulture));
             styleEl.SetAttribute("smart", s.SmartDetection ? "1" : "0");
             styleEl.SetAttribute("override", s.Override ? "1" : "0");
+            styleEl.SetAttribute("gridX", s.GridCountX.ToString(CultureInfo.InvariantCulture));
+            styleEl.SetAttribute("gridZ", s.GridCountZ.ToString(CultureInfo.InvariantCulture));
             for (int di = 0; di < s.Decors.Count; di++)
             {
                 DecorEntry d = s.Decors[di];
@@ -182,6 +184,8 @@ namespace FreeFill.Persistence
             int legacyFit = ParseInt(styleEl.GetAttribute("pavementFit"), legacyGrow ? 1 : 0);
             s.SmartDetection = ParseInt(styleEl.GetAttribute("smart"), legacyFit) != 0;
             s.Override = ParseInt(styleEl.GetAttribute("override"), 0) != 0;
+            s.GridCountX = Mathf.Clamp(ParseInt(styleEl.GetAttribute("gridX"), 0), 0, 200);
+            s.GridCountZ = Mathf.Clamp(ParseInt(styleEl.GetAttribute("gridZ"), 0), 0, 200);
             s.Decors.Clear();
             foreach (System.Xml.XmlNode node in styleEl.ChildNodes)
             {

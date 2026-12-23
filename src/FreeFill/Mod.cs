@@ -93,6 +93,10 @@ namespace FreeFill
                 ModSettings.RememberSearch.value,
                 (bool v) => ModSettings.RememberSearch.value = v);
             group.AddCheckbox(
+                L.Get("opt_select_after_draw"),
+                ModSettings.SelectAfterDraw.value,
+                (bool v) => ModSettings.SelectAfterDraw.value = v);
+            group.AddCheckbox(
                 L.Get("auto_open"),
                 ModSettings.AutoOpenOnDecal.value,
                 (bool v) => ModSettings.AutoOpenOnDecal.value = v);

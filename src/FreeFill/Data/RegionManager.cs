@@ -432,6 +432,7 @@ namespace FreeFill.Data
             // Smart detection routes around roads and buildings; Override (independent of it)
             // decides whether other fills are covered or cut out.
             pieces = RoutePieces(pieces, GetBounds(region), region.Style);
+            pieces = ClipToGrid(pieces, outline, region.Style);
 
             // Network decorations along the edge are cut out so the decal does not project onto them.
             var networkCuts = new List<Vector3[]>();
@@ -548,6 +549,118 @@ namespace FreeFill.Data
         public static DecalData BuildData(Vector3[] points, DecalStyle style)
         {
             return BuildData(points, Geometry.PolygonSplitter.Split(points), style);
+        }
+
+        /// <summary>The size of the decal in metres on X and Z before scaling (false when there is no decal).</summary>
+        public static bool NativeDecalSize(DecalStyle style, out Vector2 size)
+        {
+            size = Vector2.one;
+            PropInfo decal = string.IsNullOrEmpty(style.DecalName) ? null : FindDecal(style.DecalName);
+            if (decal == null || decal.m_material == null)
+                return false;
+            Vector4 v = decal.m_material.GetVector("_DecalSize");
+            size = new Vector2(Mathf.Max(v.x, 0.001f), Mathf.Max(v.z, 0.001f));
+            return true;
+        }
+
+        /// <summary>
+        /// Draws only the requested number of decals along X and Z: the pieces are cut to a rectangle of whole decals
+        /// (cells of the decal lattice, in the texture's own axes) that starts at the corner of the fill.
+        /// </summary>
+        private static List<Vector3[]> ClipToGrid(List<Vector3[]> pieces, Vector3[] outline, DecalStyle style)
+        {
+            if (style.GridCountX <= 0 && style.GridCountZ <= 0)
+                return pieces;
+            Vector2 native;
+            if (!NativeDecalSize(style, out native))
+                return pieces;
+
+            // One decal including its gap: the size on the ground times the distance.
+            Vector2 spacing = style.EffectiveSpacing;
+            float scale = Mathf.Max(style.Scale, 0.01f);
+            float pitchX = native.x * Mathf.Max(style.Tiling.x, 0.01f) * scale * DecalSpacing.Quantize(spacing.x);
+            float pitchZ = native.y * Mathf.Max(style.Tiling.y, 0.01f) * scale * DecalSpacing.Quantize(spacing.y);
+
+            // The texture's frame (the mapping of the decal shader): u along X, v along Z, turned by the angle.
+            float angle = style.Angle * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(angle);
+            float sin = Mathf.Sin(angle);
+            float minU = float.MaxValue;
+            float minV = float.MaxValue;
+            for (int i = 0; i < outline.Length; i++)
+            {
+                minU = Mathf.Min(minU, outline[i].x * cos - outline[i].z * sin);
+                minV = Mathf.Min(minV, outline[i].x * sin + outline[i].z * cos);
+            }
+            float u0 = Mathf.Floor(minU / pitchX) * pitchX;
+            float v0 = Mathf.Floor(minV / pitchZ) * pitchZ;
+            float u1 = style.GridCountX > 0 ? u0 + style.GridCountX * pitchX : float.MaxValue;
+            float v1 = style.GridCountZ > 0 ? v0 + style.GridCountZ * pitchZ : float.MaxValue;
+
+            var result = new List<Vector3[]>();
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                Vector3[] clipped = ClipToRect(pieces[i], cos, sin, u0, u1, v0, v1);
+                if (clipped != null)
+                    result.Add(clipped);
+            }
+            return result;
+        }
+
+        /// <summary>Clips a convex piece to a rectangle given in the turned texture frame (Sutherland-Hodgman).</summary>
+        private static Vector3[] ClipToRect(Vector3[] piece, float cos, float sin, float u0, float u1, float v0, float v1)
+        {
+            // Points as (u, height, v) in the texture frame.
+            var poly = new List<Vector3>(piece.Length + 4);
+            for (int i = 0; i < piece.Length; i++)
+                poly.Add(new Vector3(piece[i].x * cos - piece[i].z * sin, piece[i].y, piece[i].x * sin + piece[i].z * cos));
+
+            poly = ClipHalfPlane(poly, 0, u0, true);
+            poly = ClipHalfPlane(poly, 2, v0, true);
+            if (u1 != float.MaxValue)
+                poly = ClipHalfPlane(poly, 0, u1, false);
+            if (v1 != float.MaxValue)
+                poly = ClipHalfPlane(poly, 2, v1, false);
+            if (poly.Count < 3)
+                return null;
+
+            var output = new Vector3[poly.Count];
+            for (int i = 0; i < poly.Count; i++)
+                output[i] = new Vector3(poly[i].x * cos + poly[i].z * sin, poly[i].y, -poly[i].x * sin + poly[i].z * cos);
+
+            float area = 0f;
+            for (int i = 0; i < output.Length; i++)
+            {
+                Vector3 a = output[i];
+                Vector3 b = output[(i + 1) % output.Length];
+                area += a.x * b.z - b.x * a.z;
+            }
+            return Mathf.Abs(area) < 0.01f ? null : output;
+        }
+
+        /// <summary>Keeps the part of a polygon on one side of an axis-aligned line (axis 0 = first coordinate, 2 = third).</summary>
+        private static List<Vector3> ClipHalfPlane(List<Vector3> poly, int axis, float limit, bool keepGreater)
+        {
+            var result = new List<Vector3>(poly.Count + 2);
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector3 a = poly[i];
+                Vector3 b = poly[(i + 1) % poly.Count];
+                float da = (axis == 0 ? a.x : a.z) - limit;
+                float db = (axis == 0 ? b.x : b.z) - limit;
+                if (!keepGreater)
+                {
+                    da = -da;
+                    db = -db;
+                }
+                bool aIn = da >= 0f;
+                bool bIn = db >= 0f;
+                if (aIn)
+                    result.Add(a);
+                if (aIn != bIn)
+                    result.Add(Vector3.Lerp(a, b, da / (da - db)));
+            }
+            return result;
         }
 
         /// <summary>

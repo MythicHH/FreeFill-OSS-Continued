@@ -119,6 +119,7 @@ namespace FreeFill.UI
         private Color32 decalDefault = new Color32(255, 255, 255, 255);
 
         private SliderRow distRow, spaceXRow, spaceZRow, randomRow, scaleRow, stretchXRow, stretchZRow, alphaRow;
+        private SliderRow gridCountXRow, gridCountZRow, gridSizeXRow, gridSizeZRow;
         private readonly SliderRow[] colorRows = new SliderRow[3];
         private float leftBottom;
         private float rightBottom;
@@ -292,6 +293,17 @@ namespace FreeFill.UI
                 v => OnStretch(1, v), ParsePercent, () => OnStretch(1, 1f), false);
             scaleRow = AddRow(scaleBody, 7f + 2f * RowHeight, L.Get("lbl_scale"), dark, 0.25f, 5f, 0.01f, 0.05f,
                 OnScale, ParsePercent, () => OnScale(1f), false);
+
+            // Grid: how many decals are drawn, and how big one decal is in metres.
+            UIPanel gridBody = AddSection(L.Get("lbl_grid"), ModSettings.SectionGrid, 4f * RowHeight + 14f);
+            gridCountXRow = AddRow(gridBody, 7f, L.Get("lbl_count_x"), dark, 0f, 200f, 1f, 1f,
+                v => OnGridCount(0, v), ParseNumber, () => OnGridCount(0, 0f), false);
+            gridCountZRow = AddRow(gridBody, 7f + RowHeight, L.Get("lbl_count_z"), dark, 0f, 200f, 1f, 1f,
+                v => OnGridCount(1, v), ParseNumber, () => OnGridCount(1, 0f), false);
+            gridSizeXRow = AddRow(gridBody, 7f + 2f * RowHeight, L.Get("lbl_size_x"), dark, 0.25f, 5f, 0.01f, 0.05f,
+                v => OnStretch(0, v), t => ParseMetres(t, gridSizeXRow), () => OnStretch(0, 1f), false);
+            gridSizeZRow = AddRow(gridBody, 7f + 3f * RowHeight, L.Get("lbl_size_z"), dark, 0.25f, 5f, 0.01f, 0.05f,
+                v => OnStretch(1, v), t => ParseMetres(t, gridSizeZRow), () => OnStretch(1, 1f), false);
 
             // Distance (X and Z spacing, random placement).
             UIPanel spaceBody = AddSection(L.Get("lbl_distance"), ModSettings.SectionSpacing, 4f * RowHeight + 14f);
@@ -795,6 +807,7 @@ namespace FreeFill.UI
                 SetRowEnabled(stretchZRow, true, !Mathf.Approximately(s.Tiling.y, 1f));
                 SetRowEnabled(scaleRow, true, !Mathf.Approximately(s.Scale, 1f));
 
+                RefreshGrid(s);
                 RefreshDecor(s);
 
                 UpdateAngleLabel();
@@ -1288,6 +1301,56 @@ namespace FreeFill.UI
                     SetRowEnabled(ui.Angle, has && e.Kind != DecorKind.Tree, !Mathf.Approximately(e.Rotation, 0f));
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- grid
+
+        private static void OnGridCount(int axis, float value)
+        {
+            int v = Mathf.Clamp(Mathf.RoundToInt(value), 0, 200);
+            DecalStyle s = FreeFillUI.CurrentStyle;
+            if (axis == 0 ? v == s.GridCountX : v == s.GridCountZ)
+                return;
+            if (axis == 0)
+                s.GridCountX = v;
+            else
+                s.GridCountZ = v;
+            FreeFillUI.ApplyToSelected();
+        }
+
+        /// <summary>Text typed into a size row (metres) as the stretch value of the slider (the size is native size x scale x stretch).</summary>
+        private static float? ParseMetres(string text, SliderRow row)
+        {
+            float? metres = ParseNumber(text);
+            if (!metres.HasValue || row == null || row.Mult <= 0f)
+                return null;
+            return metres.Value / row.Mult;
+        }
+
+        // The decal whose native size the size rows are based on.
+        private string gridDecal;
+        private Vector2 gridNative = Vector2.one;
+        private bool gridHasDecal;
+
+        private void RefreshGrid(DecalStyle s)
+        {
+            if (gridDecal != s.DecalName)
+            {
+                gridDecal = s.DecalName;
+                gridHasDecal = RegionManager.NativeDecalSize(s, out gridNative);
+            }
+
+            // The slider holds the stretch; the field shows the size of one decal in metres.
+            float scale = Mathf.Max(s.Scale, 0.01f);
+            bool sizeUnchanged = Mathf.Approximately(s.Tiling.x, 1f) && Mathf.Approximately(s.Tiling.y, 1f) && Mathf.Approximately(s.Scale, 1f);
+            ShowRow(gridCountXRow, s.GridCountX, "0", string.Empty, 1f, s.GridCountX == 0);
+            ShowRow(gridCountZRow, s.GridCountZ, "0", string.Empty, 1f, s.GridCountZ == 0);
+            ShowRow(gridSizeXRow, Mathf.Clamp(s.Tiling.x, 0.25f, 5f), "0.0", " m", gridNative.x * scale, sizeUnchanged);
+            ShowRow(gridSizeZRow, Mathf.Clamp(s.Tiling.y, 0.25f, 5f), "0.0", " m", gridNative.y * scale, sizeUnchanged);
+            SetRowEnabled(gridCountXRow, gridHasDecal, s.GridCountX != 0);
+            SetRowEnabled(gridCountZRow, gridHasDecal, s.GridCountZ != 0);
+            SetRowEnabled(gridSizeXRow, gridHasDecal, !sizeUnchanged);
+            SetRowEnabled(gridSizeZRow, gridHasDecal, !sizeUnchanged);
         }
 
         // ---------------------------------------------------------------- text parsing

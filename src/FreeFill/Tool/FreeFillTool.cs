@@ -1437,15 +1437,27 @@ namespace FreeFill.Tool
                 region.CurveSubdiv = Mathf.Clamp(ModSettings.CurveSubdiv.value, 1, 32);
                 region.Dirty = true;
                 UndoStack.Do(new AddRegionCommand(region));
+                SelectDrawn(region);
             }
 
             ClearPending();
         }
 
-        /// <summary>Style for a new fill: the panel style.</summary>
+        /// <summary>
+        /// Style for a new fill: the root menu style. With nothing selected that is the panel style; with a fill
+        /// selected the panel shows that fill, so the remembered root style is used (changes made to a selected fill
+        /// do not carry over to the next one).
+        /// </summary>
         private static DecalStyle StyleForNewRegion()
         {
-            return FreeFillUI.CurrentStyle.Clone();
+            return FreeFillUI.Selected == null ? FreeFillUI.CurrentStyle.Clone() : FreeFillUI.DefaultStyle.Clone();
+        }
+
+        /// <summary>Selects a fill that was just drawn (option "Select fills after drawing").</summary>
+        private static void SelectDrawn(FillRegion region)
+        {
+            if (ModSettings.SelectAfterDraw.value)
+                FreeFillUI.Selected = region;
         }
 
         /// <summary>
@@ -1601,6 +1613,7 @@ namespace FreeFill.Tool
                 region.Dirty = true;
                 lastRectU = rectU;
                 UndoStack.Do(new AddRegionCommand(region));
+                SelectDrawn(region);
             }
             rectQuad = null;
             ClearPreview();

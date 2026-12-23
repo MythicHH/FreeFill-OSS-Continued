@@ -53,6 +53,7 @@ namespace FreeFill
         // Which dropdowns of the right pane are open.
         public static readonly SavedBool SectionColour = new SavedBool("SectionColour", SettingsFile, false, true);
         public static readonly SavedBool SectionScaling = new SavedBool("SectionScaling", SettingsFile, false, true);
+        public static readonly SavedBool SectionGrid = new SavedBool("SectionGrid", SettingsFile, false, true);
         public static readonly SavedBool SectionSpacing = new SavedBool("SectionSpacing", SettingsFile, false, true);
         public static readonly SavedBool SectionDecor = new SavedBool("SectionDecor", SettingsFile, false, true);
 
@@ -61,6 +62,9 @@ namespace FreeFill
 
         // Open the panel automatically when a decal is picked in the prop tool.
         public static readonly SavedBool AutoOpenOnDecal = new SavedBool("AutoOpenOnDecal", SettingsFile, false, true);
+
+        // Select a fill right after drawing it (its settings can then be changed at once).
+        public static readonly SavedBool SelectAfterDraw = new SavedBool("SelectAfterDraw", SettingsFile, true, true);
 
         // Keep the text typed into the search fields of the pickers when they are closed (decal and decoration pickers).
         public static readonly SavedBool RememberSearch = new SavedBool("RememberSearch", SettingsFile, true, true);

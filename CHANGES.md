@@ -1,6 +1,10 @@
 ## 0.28.2
 - Snapping: networks that paint no gravel or ruined ground snap to the pavement edge again. The ruin-only snapping dropped such roads completely (no lines along the segment, no junction or dead-end corners); they now offer their pavement edge itself (offset 0), and smart corner fitting works on them too. Roads with a gravel strip are unchanged (the ruin edge, 1.5 m out).
 
+## 0.29.0
+- Grid section: how many decals are drawn along X and Z (Count X / Count Z; `~` = as many as fit) and the size of one decal in metres (Size X / Size Z; `~` while neither stretch nor scale was changed). The count cuts the fill to whole decals of the decal lattice in the texture's own axes, starting at the corner of the fill; the size shows and sets the stretch (size = native size x scale x stretch).
+- Fills are selected after drawing (option "Select fills after drawing" in the pause menu, on by default). A new fill takes the root menu style, also when a fill is selected, so changes to the selected fill do not carry over to the next one.
+
 ## 0.28.1
 - Merge repair: removed the duplicated `SnapHelper.RuinWidthFor` and the leftover `.rej` files; `OwnedAreas.cs` is the 0.26.2 version again (real 81 Tiles 2 and Network Anarchy options); CHANGES.md and THIRD-PARTY-NOTICES.md are complete again (no duplicate 0.28.0 entry).
 
