@@ -37,6 +37,9 @@ namespace FreeFill
         public static readonly SavedBool SnapBuildings = new SavedBool("SnapBuildings", SettingsFile, true, true);
         public static readonly SavedBool SnapDecals = new SavedBool("SnapDecals", SettingsFile, true, true);
 
+        // Zoning cells: snap draft points to cell centres, cell corners and edge midpoints.
+        public static readonly SavedBool SnapZoning = new SavedBool("SnapZoning", SettingsFile, true, true);
+
         // Guidelines: unlimited extensions of edges that new points snap to while the cursor stays near them.
         public static readonly SavedBool SnapGuides = new SavedBool("SnapGuides", SettingsFile, true, true);
 
